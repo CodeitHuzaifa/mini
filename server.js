@@ -27,7 +27,7 @@ function step(r){
  r.tick++
  for(const p of r.p){
   if(p.dead){if(!--p.dead)spawn(p);continue}
-  let [mx,my,ax,ay]=r.inputs.get(p.id)||[0,0,0,0]
+  let [mx,my,ax,ay,fire=1]=r.inputs.get(p.id)||[0,0,0,0]
   if(p.bot){
    const dist=q=>Math.hypot(q.x-p.x,q.y-p.y)
    const q=r.p.filter(q=>!q.dead&&q!==p).sort((a,b)=>dist(a)-dist(b))[0]
@@ -61,16 +61,19 @@ function step(r){
   p.cool--
   if(d>.15){
    p.ax=ax/d;p.ay=ay/d
-   if(p.cool<=0&&!p.reload){
+   if(fire&&p.cool<=0&&!p.reload){
     if(!--p.ammo)p.reload=75
     r.events.push([0,p.x,p.y,p.id])
     p.cool=p.bot?14:6;p.safe=0
-    r.b.push({id:p.id,x:p.x,y:p.y,vx:p.ax*780,vy:p.ay*780,life:65})
+    r.b.push({id:p.id,x:p.x,y:p.y,vx:p.ax*1350,vy:p.ay*1350,life:45,travel:0})
    }
   }
  }
  r.b=r.b.filter(b=>{
-  b.x=w.advance(b.x,b.vx,dt);b.y=w.advance(b.y,b.vy,dt)
+  // Sweep the barrel on launch so a shot cannot skip nearby cover.
+  const steps=b.travel===0?8:3
+  for(let i=0;i<steps;i++){
+  b.x=w.advance(b.x,b.vx,dt/3);b.y=w.advance(b.y,b.vy,dt/3);b.travel+=7.5
   if(r.map.some(([x,y,l,h])=>b.x>=x&&b.x<=x+l&&b.y>=y&&b.y<=y+h)){
    r.events.push([1,b.x,b.y,b.id]);return false
   }
@@ -84,6 +87,7 @@ function step(r){
     if(owner)owner.score++
    }
    return false
+  }
   }
   return --b.life&&b.x>0&&b.x<1840&&b.y>0&&b.y<990
  })
@@ -113,7 +117,7 @@ sockets.on('connection',(s,req)=>{
   if(data.toString()==='again'&&r.end){reset(r);return}
   try{
    const a=JSON.parse(data)
-   if(Array.isArray(a)&&a.length===4&&a.every(Number.isFinite))r.inputs.set(p.id,a.map(v=>clamp(v,-1,1)))
+   if(Array.isArray(a)&&(a.length===4||a.length===5)&&a.every(Number.isFinite))r.inputs.set(p.id,a.map(v=>clamp(v,-1,1)))
   }catch{}
  })
  s.on('close',()=>{
@@ -132,4 +136,4 @@ setInterval(()=>{
   }
  }
 },1000/60)
-server.listen(process.env.PORT||3050,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))
+server.listen(process.env.PORT||3051,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))

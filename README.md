@@ -9,13 +9,13 @@ Use Node.js 22 or 24. On Windows double-click play.cmd, or run these commands fr
     npm ci
     npm start
 
-Open http://127.0.0.1:3050/ and choose **Solo vs bots** for three computer rivals. **Create room** starts a waiting room. Copy the link into another tab and join to begin. Rooms allow ten pilots total. Anyone in the room can start a rematch after the round ends. Maps alternate on rematch.
+Open http://127.0.0.1:3051/ and choose **Solo vs bots** for three computer rivals. **Create room** starts a waiting room. Copy the link into another tab and join to begin. Rooms allow ten pilots total. Anyone in the room can start a rematch after the round ends. Maps alternate on rematch.
 
-- Keyboard and mouse · Fly with WASD or arrows. Hold the primary mouse button to fire toward the cursor.
-- Phone · Rotate to landscape. Drag on the left to fly and on the right to aim and fire.
+- Keyboard and mouse · Fly with WASD or arrows. Move the mouse to aim the dashed guide. Hold the primary button to fire.
+- Phone · Rotate to landscape. Drag on the left to fly. Move the right stick slightly to aim, then push farther to fire.
 - Use cliffs for cover. Release thrust to recharge fuel. The rifle reloads automatically after 20 shots.
 
-Loopback links only work on the host computer. For trusted Wi-Fi play, set the HOST environment variable to 0.0.0.0 before npm start and open the host computer's LAN address on port 3050 instead of loopback. This exposes the game on network interfaces. Room links are invitations anyone with the link can use.
+Loopback links only work on the host computer. For trusted Wi-Fi play, set the HOST environment variable to 0.0.0.0 before npm start and open the host computer's LAN address on port 3051 instead of loopback. This exposes the game on network interfaces. Room links are invitations anyone with the link can use.
 
 ## Optional Render test deployment
 

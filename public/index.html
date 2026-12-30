@@ -21,7 +21,7 @@ nav{display:flex;justify-content:center;gap:8px}
 <div id=lobby><p>First to 8 knockouts or highest score in 90 seconds.</p>
 <input id=pilot placeholder="Pilot name" maxlength=12 aria-label="Pilot name">
 <nav><button class=primary id=solo>Solo vs bots</button><button id=host>Create room</button></nav>
-<p>WASD or arrows to fly · Hold mouse to fire<br>Touch · Left stick moves, right aims and fires<br>Release thrust to refuel · Auto reload · Use cover</p></div>
+<p>WASD or arrows to fly · Mouse to aim · Hold to fire<br>Touch · Left stick moves, right aims · Push farther to fire<br>Release thrust to refuel · Auto reload · Use cover</p></div>
 <div hidden id=finish><p id=result></p><nav><button id=again class=primary>Rematch</button><a href="/">Leave</a></nav></div>
 </section></aside>
 <script>
@@ -53,33 +53,60 @@ $('solo').onclick=()=>start(true);$('host').onclick=()=>start(false)
 $('again').onclick=()=>ws.send('again')
 $('invite').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('invite').textContent='Copied!';setTimeout(()=>$('invite').textContent='Copy room link',1500)}catch{prompt('Room link',link)}}
 const keys=new Set(),sticks=new Map()
-let mouse=null
+let mouse=null,trigger=false
 onkeydown=e=>keys.add(e.code);onkeyup=e=>keys.delete(e.code)
-onblur=()=>{keys.clear();sticks.clear();mouse=null}
+onblur=()=>{keys.clear();sticks.clear();mouse=null;trigger=false}
 cv.onpointerdown=e=>{
  cv.setPointerCapture(e.pointerId)
- if(e.pointerType==='mouse')mouse=e
+ if(e.pointerType==='mouse'){mouse=e;trigger=true;sendInput()}
  else sticks.set(e.pointerId,{x:e.clientX,y:e.clientY,left:e.clientX<innerWidth/2,dx:0,dy:0})
 }
 cv.onpointermove=e=>{
- if(e.pointerType==='mouse'&&mouse)mouse=e
+ if(e.pointerType==='mouse')mouse=e
  const s=sticks.get(e.pointerId)
  if(s){const x=e.clientX-s.x,y=e.clientY-s.y,d=Math.max(42,Math.hypot(x,y));s.dx=x/d;s.dy=y/d}
 }
-cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{sticks.delete(e.pointerId);if(e.pointerType==='mouse')mouse=null}
+cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{sticks.delete(e.pointerId);if(e.pointerType==='mouse')trigger=false;sendInput()}
 function view(){return Math.min(innerWidth/640,innerHeight/420)}
-setInterval(()=>{
+function aim(p,dt){
+ for(const stick of sticks.values())if(!stick.left){
+  const d=Math.hypot(stick.dx,stick.dy)
+  if(d>.10)return [stick.dx/d,stick.dy/d,d>.48]
+  return [p.ax,p.ay,false]
+ }
+ if(mouse){
+  const x=(mouse.clientX-innerWidth/2)/view()+camX-physics.advance(p.x,p.vx,dt)
+  const y=(mouse.clientY-innerHeight/2)/view()+camY-physics.advance(p.y,p.vy,dt)
+  const d=Math.hypot(x,y)
+  if(d>3)return [x/d,y/d,trigger]
+ }
+ return [p.ax,p.ay,false]
+}
+function sendInput(){
  if(!playing||ws.readyState!==1)return
  const down=(a,b)=>Number(keys.has('Key'+a)||keys.has('Arrow'+b))
- let x=down('D','Right')-down('A','Left'),y=down('S','Down')-down('W','Up'),ax=0,ay=0
+ let x=down('D','Right')-down('A','Left'),y=down('S','Down')-down('W','Up')
  const p=state.p.find(q=>q.id===me)
- if(mouse&&p){
-  ax=(mouse.clientX-innerWidth/2)/view()+camX-p.x;ay=(mouse.clientY-innerHeight/2)/view()+camY-p.y
-  const d=Math.hypot(ax,ay)||1;ax/=d;ay/=d
+ if(!p)return
+ const [ax,ay,shoot]=aim(p,Math.min(.05,(performance.now()-stamp)/1000))
+ for(const s of sticks.values())if(s.left){x=s.dx;y=s.dy}
+ ws.send(JSON.stringify([x,y,ax,ay,+shoot]))
+}
+setInterval(sendInput,16)
+function guide(x,y,ax,ay){
+ // Slab intersection with the same solid rectangles as the server.
+ let end=335
+ for(const [l,t,w,h] of platforms){
+  const a=(l-x)/(ax||1e-9),b=(l+w-x)/(ax||1e-9)
+  const u=(t-y)/(ay||1e-9),v=(t+h-y)/(ay||1e-9)
+  const near=Math.max(Math.min(a,b),Math.min(u,v))
+  if(near>=0&&near<=Math.min(Math.max(a,b),Math.max(u,v)))end=Math.min(end,near)
  }
- for(const s of sticks.values())if(s.left){x=s.dx;y=s.dy}else{ax=s.dx;ay=s.dy}
- ws.send(JSON.stringify([x,y,ax,ay]))
-},33)
+ c.save();c.translate(x,y);c.rotate(Math.atan2(ay,ax))
+ c.shadowColor='#182b38';c.shadowBlur=2
+ for(let i=59;i+9<end;i+=26)line(i,0,i+9,0,'#ffffffe0',2.2)
+ c.restore()
+}
 function rect(x,y,w,h,col,r=0){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
 function dot(x,y,r,col){rect(x-r,y-r,r*2,r*2,col,r)}
 function label(t,x,y,size,col='#fff7dc'){c.fillStyle=col;c.font='bold '+size+'px system-ui';c.textAlign='center';c.fillText(t,x,y)}
@@ -162,6 +189,11 @@ function cliff(x,y,w,h){
 function pilot(p,t,dt){
  const mine=p.id===me,color=mine?'#4eebce':'#ff795b',dir=p.ax<0?-1:1
  const x=physics.advance(p.x,p.vx,dt),y=physics.advance(p.y,p.vy,dt)
+ if(mine){
+  const [ax,ay]=aim(p,dt)
+  p={...p,ax,ay}
+  guide(x,y,ax,ay)
+ }
  c.save();c.translate(x,y)
  if(p.safe)dot(0,0,30,'#c6ffff88')
  rect(-26,-46,52,15,ink,5);label(p.name.slice(0,8),0,-35,10,color)
@@ -211,7 +243,13 @@ function draw(t){
  if(self){
  for(const b of state.b){
  const x=physics.advance(b.x,b.vx,dt),y=physics.advance(b.y,b.vy,dt)
- line(x,y,x-b.vx*.042,y-b.vy*.042,'#fff9c8',3);dot(x,y,3,'#ff9c33')
+ const tail=Math.min(.032,Math.max(0,(b.travel-42)/1350+dt))
+ if(tail>0){
+  const u=x-b.vx*tail,v=y-b.vy*tail
+  const glow=c.createLinearGradient(u,v,x,y)
+  glow.addColorStop(0,'#fff8b900');glow.addColorStop(.7,'#fffddd');glow.addColorStop(1,'#fff')
+  line(u,v,x,y,glow,2.8)
+ }
  }
  for(const p of state.p)if(!p.dead)pilot(p,t,dt)
  for(let i=bits.length-1;i>=0;i--){
