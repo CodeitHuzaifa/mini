@@ -1,5 +1,6 @@
 const http=require('node:http'), fs=require('node:fs'), {WebSocketServer}=require('ws')
 const files={'/':['index.html','text/html; charset=utf-8'],'/game.wasm':['game.wasm','application/wasm']}
+for(const id of ['babadul','topenaldo','vasmool','boroi','gojor'])files['/'+id+'.jpg']=[id+'.jpg','image/jpeg']
 const server=http.createServer((req,res)=>{
  const file=Object.hasOwn(files,req.url.split('?')[0])&&files[req.url.split('?')[0]]
  if(!file)return res.writeHead(404).end()
@@ -7,7 +8,7 @@ const server=http.createServer((req,res)=>{
  fs.createReadStream(__dirname+'/public/'+file[0]).pipe(res)
 })
 const w=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(__dirname+'/public/game.wasm'))).exports
-const names=['Babadul','Maithoo','Topenaldo','Vasmool','Boroi','Gojor','Molla Pong','Daddyzifa']
+const names=['Babadul','Maithoo','Topenaldo','Vasmool','Boroi','Rifat Gojor','Molla Pong','Daddyzifa']
 const rooms=new Map(),dt=1/60, platforms=[[0,990,1840,130],[0,400,245,195],[365,297,290,82],[740,493,345,120],[1135,255,295,98],[1580,455,260,125],[290,762,310,228],[1290,750,265,240],[909,0,92,169],[0,805,114,52],[1710,794,130,62],[860,842,140,50]]
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 function spawn(p){
@@ -147,4 +148,4 @@ setInterval(()=>{
  }
  }
 },8)
-server.listen(process.env.PORT||3053,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))
+server.listen(process.env.PORT||3054,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))

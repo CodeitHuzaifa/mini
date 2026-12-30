@@ -189,11 +189,64 @@ function line(x,y,u,v,col,width){
  c.strokeStyle=col;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
 }
 const crew=[
- ['Babadul','#5df5dd','#c98350'],['Maithoo','#c7d69c','#e5ac8a'],['Topenaldo','#ffce4d','#b96a42'],['Vasmool','#95adff','#f5b879'],
- ['Boroi','#b5ef51','#d58a54'],['Gojor','#62ccff','#fbc897'],['Molla Pong','#fc8b52','#bf7248'],['Daddyzifa','#da94ff','#df965a']
+ ['Babadul','#5df5dd','#c88769'],['Maithoo','#c7d69c','#e5ac8a'],['Topenaldo','#ffce4d','#b96a42'],['Vasmool','#95adff','#f5b879'],
+ ['Boroi','#b5ef51','#d58a54'],['Rifat Gojor','#62ccff','#f3a878'],['Molla Pong','#fc8b52','#bf7248'],['Daddyzifa','#da94ff','#df965a']
 ]
 let chosen=0
 const black='#100e14'
+// Reference art stays unchanged on disk. Build the transparent game sprites once at load.
+const sprites=[]
+const fighterFrames=[
+ ['babadul',370,32,465,1208,270,767],null,
+ ['topenaldo',380,132,455,1087,287,695],
+ ['vasmool',415,163,375,1060,271,660],
+ ['boroi',410,306,445,926,209,539],
+ ['gojor',370,133,465,1127,240,677]
+]
+async function loadFighter(i,frame){
+ const [file,left,top,w,h,headHeight,split]=frame
+ const image=new Image()
+ image.src='/'+file+'.jpg'
+ await image.decode()
+ const surface=document.createElement('canvas')
+ surface.width=w;surface.height=h
+ const pen=surface.getContext('2d')
+ pen.drawImage(image,left,top,w,h,0,0,w,h)
+ const pixels=pen.getImageData(0,0,w,h),data=pixels.data
+ // Key only the teal stage, preserving Boroi's green print and white jersey details.
+ for(let k=0;k<data.length;k+=4){
+  const teal=Math.min(data[k+1],data[k+2])-data[k]
+  data[k+3]=Math.max(0,Math.min(255,(18-teal)*25))
+ }
+ pen.putImageData(pixels,0,0)
+ const small=document.createElement('canvas')
+ small.height=156;small.width=Math.round(w*156/h)
+ const ctx=small.getContext('2d')
+ ctx.imageSmoothingQuality='high';ctx.drawImage(surface,0,0,small.width,156)
+ sprites[i]={surface,w,h,headHeight,split,small}
+ paint($('roster').children[i].querySelector('canvas'),i,false)
+ if(chosen===i)paint($('figure'),i,true)
+}
+function drawFighter(i,gait,armed){
+ const asset=sprites[i],surface=armed?asset.small:asset.surface
+ const w=surface.width,h=surface.height,split=Math.round(asset.split*h/asset.h),scale=233/h
+ c.save();c.translate(51,2);c.scale(scale,scale)
+ if(!gait)c.drawImage(surface,-w/2,0)
+ else{
+  for(const side of [-1,1]){
+   c.save();c.translate(side*w*.13,split);c.rotate(-side*gait*.75)
+   c.drawImage(surface,side<0?0:w/2,split,w/2,h-split,side<0?-w*.37:-w*.13,0,w/2,h-split)
+   c.restore()
+  }
+  c.drawImage(surface,0,0,w,split+10,-w/2,0,w,split+10)
+ }
+ c.restore()
+}
+function drawBust(i,height){
+ const {surface,w,h,headHeight}=sprites[i],s=height/headHeight
+ c.drawImage(surface,-w*s/2,0,w*s,h*s)
+}
+
 const paths=new Map()
 function shape(d,fill,w=2.7){
  if(!paths.has(d))paths.set(d,new Path2D(d))
@@ -258,6 +311,7 @@ function face(i){
  }
 }
 function suit(i,gait=0,armed=false){
+ if(sprites[i])return drawFighter(i,gait,armed)
  const [,a,skin]=crew[i],shirt=['#224948','#282429','#ad3536','#464575','#53743a','#253453','#f3e3c7','#50346a'][i]
  const pants=['#36404c','#555e3b','#393345','#313348','#353e2d','#484864','#494455','#332b43'][i]
  c.lineJoin=c.lineCap='round'
@@ -295,6 +349,7 @@ function suit(i,gait=0,armed=false){
  face(i)
 }
 function portrait(i){
+ if(sprites[i]){c.save();c.beginPath();c.rect(-21,-36,42,40);c.clip();c.translate(0,-33);drawBust(i,32);c.restore();return}
  c.save();c.translate(-16,-28);c.scale(.33,.33);face(i);c.restore()
 }
 function paint(canvas,i,full){
@@ -307,7 +362,7 @@ function paint(canvas,i,full){
   c.translate(57,6);c.scale(2.05,2.05)
   dot(50,61,52,crew[i][1]+'28')
  }
- suit(i);c.restore();c=prev
+ if(!full&&sprites[i]){c.translate(50,0);drawBust(i,88)}else suit(i);c.restore();c=prev
 }
 
 function selectCrew(i){
@@ -467,5 +522,5 @@ function draw(t){
  }
  requestAnimationFrame(draw)
 }
-selectCrew(0);requestAnimationFrame(draw)
+selectCrew(0);fighterFrames.forEach((f,i)=>{if(f)loadFighter(i,f).catch(console.error)});requestAnimationFrame(draw)
 </script></html>

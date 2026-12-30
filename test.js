@@ -26,7 +26,7 @@ child.stdout.once('data',async line=>{
  await new Promise(resolve=>extra.once('close',(n)=>{assert.equal(n,1008);resolve()}))
  assert.equal(new Set([a,b,...rest].map(s=>s.id)).size,10)
  console.log('PASS live hits, knockout, score, respawn, 10 players and full room rejection')
-const names=['Babadul','Maithoo','Topenaldo','Vasmool','Boroi','Gojor','Molla Pong','Daddyzifa']
+const names=['Babadul','Maithoo','Topenaldo','Vasmool','Boroi','Rifat Gojor','Molla Pong','Daddyzifa']
 const room='ws://127.0.0.1:'+String(line).trim().split(' ').pop()+'/?room=checks&hero='
 const checks=await Promise.all([...names, names[0]].map((_,i)=>new Promise(resolve=>{
  const s=new WS(room+(i%8))
