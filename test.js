@@ -60,7 +60,7 @@ const waitFor=async test=>{while(!test())await new Promise(resolve=>setTimeout(r
 await waitFor(()=>victim()?.safe===0)
 async function shot(hp){
  attacker.send('[0,-0.389,1,0,1]')
- await waitFor(()=>attacker.last.p.find(q=>q.id===attacker.id).ammo===hp/25+16)
+ await waitFor(()=>attacker.last.events.some(e=>e[0]===0&&e[3]===attacker.id))
  attacker.send('[0,-0.389,1,0,0]')
  await waitFor(()=>victim().hp===hp)
 }
@@ -73,6 +73,18 @@ assert(Date.now()-start>4550&&Date.now()-start<5500)
 console.log('PASS regeneration started after last hit in',Date.now()-start,'ms')
 await waitFor(()=>victim().hp===100)
 console.log('PASS full recovery')
+attacker.send('throw')
+await waitFor(()=>target.last.g.length===1)
+attacker.send('throw')
+await waitFor(()=>target.last.events.some(e=>e[0]===4))
+assert.equal(target.last.g.length,0)
+assert(target.last.p.find(p=>p.id===attacker.id).grenade>0)
+attacker.send('[0,-0.389,-1,0,1]')
+let count=0
+attacker.on('message',msg=>{count+=JSON.parse(msg).events.filter(e=>e[0]===0&&e[3]===attacker.id).length})
+await new Promise(resolve=>setTimeout(resolve,2600))
+assert(count>=24)
+console.log('PASS fuse, cooldown and continuous fire',count)
 
  }finally{clearTimeout(timeout);child.kill()}
 })

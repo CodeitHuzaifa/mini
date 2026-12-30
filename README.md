@@ -1,6 +1,6 @@
 # Driftbell
 
-Pilot a jetpack through two neon rooftop arenas. Knock out rival pilots with four hits. First to eight knockouts wins, or the highest score after 90 seconds. Ties count as draws. Respawn takes two seconds. Firing cancels the brief spawn shield.
+Pilot a jetpack through Crooked Pass and its mirrored canyon layout. Knock out rival pilots with four hits. First to eight knockouts wins, or the highest score after 90 seconds. Ties count as draws. Respawn takes two seconds. Firing cancels the brief spawn shield.
 
 ## Play locally
 
@@ -9,13 +9,13 @@ Use Node.js 22 or 24. On Windows double-click play.cmd, or run these commands fr
     npm ci
     npm start
 
-Open http://127.0.0.1:3054/ and choose **Solo vs bots** for three computer rivals. **Create room** starts a waiting room. Copy the link into another tab and join to begin. Rooms allow ten pilots total. Choose one of eight fixed characters. Repeated choices get numbered labels and keep the same design. Anyone in the room can start a rematch after the round ends. Maps alternate on rematch.
+Open http://127.0.0.1:3055/ and choose **Solo vs bots** for three computer rivals. **Create room** starts a waiting room. Copy the link into another tab and join to begin. Rooms allow ten pilots total. Choose one of eight fixed characters. Repeated choices get numbered labels and keep the same design. Anyone in the room can start a rematch after the round ends. Maps alternate on rematch.
 
 - Keyboard and mouse · Fly with WASD or arrows. Move the mouse to aim the dashed guide. Hold the primary button to fire.
 - Phone · Rotate to landscape. Drag on the left to fly. Move the right stick slightly to aim, then push farther to fire.
-- Use buildings for cover. Jet thrust is unlimited. After five seconds without damage you recover 20 HP per second. The rifle reloads automatically after 20 shots.
+- Use the canyon walls for cover. Jet thrust is unlimited. After five seconds without damage you recover 20 HP per second. Rifles fire continuously with infinite ammunition. Press G or tap the grenade button to throw along your aim. Grenades bounce, explode after 1.4 seconds, and recharge every four seconds. Solid cover blocks the blast.
 
-Loopback links only work on the host computer. For trusted Wi-Fi play, set the HOST environment variable to 0.0.0.0 before npm start and open the host computer's LAN address on port 3054 instead of loopback. This exposes the game on network interfaces. Room links are invitations anyone with the link can use.
+Loopback links only work on the host computer. For trusted Wi-Fi play, set the HOST environment variable to 0.0.0.0 before npm start and open the host computer's LAN address on port 3055 instead of loopback. This exposes the game on network interfaces. Room links are invitations anyone with the link can use.
 
 ## Optional Render test deployment
 
