@@ -1,0 +1,5 @@
+Package {
+    name: "driftbell"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["velocity", "advance", "hit", "damage"] }
+}

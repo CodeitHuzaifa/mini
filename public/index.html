@@ -1,0 +1,133 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Driftbell • Sky arena</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07172b;color:#fff4df;font:16px system-ui;overflow:hidden;touch-action:none;user-select:none}
+canvas{width:100vw;height:100dvh;display:block;cursor:crosshair}
+aside{position:fixed;inset:0;display:grid;place-items:center;background:#08152b66;overflow:auto;touch-action:pan-y}
+section{background:#0a213aef;border:1px solid #77eadc66;border-radius:24px;padding:clamp(14px,4vh,38px);text-align:center;width:min(94%,470px);box-shadow:0 20px 80px #04193388}
+h1{font:italic 1000 clamp(34px,8vh,66px)/1 system-ui;letter-spacing:-.06em;margin:10px 0;color:#ffda80}
+b{color:#7ef6dc;font-size:12px;letter-spacing:3px}
+p{color:#c5d8e3;font-size:14px;line-height:1.55}
+input,button,a{padding:12px;border:0;border-radius:12px;background:#244360;color:white;font:bold 15px system-ui;text-decoration:none}button,a{cursor:pointer}button:hover,a:hover{filter:brightness(1.15)}
+input{width:100%;margin-bottom:10px;text-align:center;user-select:text}
+.primary{background:#76f7d4;color:#09293b}
+nav{display:flex;justify-content:center;gap:8px}
+#bar{position:fixed;top:6px;right:6px}#bar>*{padding:7px;font-size:12px}
+[hidden]{display:none!important}#result{white-space:pre-line}
+@media(max-height:430px){section{padding:12px}p{margin:6px}h1{margin:4px}}
+</style>
+<canvas width=1200 height=680></canvas>
+<nav id=bar hidden><button id=invite>Copy room link</button><a href="/">Exit</a></nav>
+<aside id=panel><section><b id=tag>SKY ARENA &nbsp; / &nbsp; 01</b><h1 id=titleText>DRIFTBELL</h1>
+<div id=lobby><p>First to 8 knockouts or highest score in 90 seconds.</p>
+<input id=pilot placeholder="Pilot name" maxlength=12 aria-label="Pilot name">
+<nav><button class=primary id=solo>Solo vs bots</button><button id=host>Create room</button></nav>
+<p>WASD or arrows to fly · Hold mouse to fire<br>Touch · Left stick moves, right aims and fires<br>Hold down to drop through platforms. Play landscape.</p></div>
+<div hidden id=finish><p id=result></p><nav><button id=again class=primary>Rematch</button><a href="/">Leave</a></nav></div>
+</section></aside>
+<script>
+const cv=document.querySelector('canvas'),c=cv.getContext('2d'),$=id=>document.getElementById(id)
+const code=new URLSearchParams(location.search).get('room')
+if(code){$('solo').hidden=true;$('host').textContent='Join room';$('tag').textContent='ROOM / '+code}
+let ws,me,state,platforms=[],physics,stamp=0,link,playing=false
+async function start(solo){
+ const room=code||Array.from(crypto.getRandomValues(new Uint8Array(5)),v=>v.toString(16).padStart(2,'0')).join('')
+ link=location.origin+'/?room='+room
+ try{
+ physics=(await WebAssembly.instantiateStreaming(fetch('/game.wasm'))).instance.exports
+ ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/?room='+room+'&name='+encodeURIComponent($('pilot').value)+(solo?'&solo':''))
+ }catch{$('tag').textContent='Load failed · Reload to retry';return}
+ $('lobby').hidden=true;$('titleText').textContent='Connecting'
+ ws.onmessage=e=>{
+  const m=JSON.parse(e.data)
+  if(m.id){me=m.id;platforms=m.platforms;return}
+  platforms=m.platforms;state=m;stamp=performance.now();playing=!m.end
+  $('panel').hidden=playing;$('bar').hidden=!playing;$('invite').hidden=solo
+  if(m.end){
+   $('finish').hidden=false;$('titleText').textContent=m.end;$('tag').textContent='FINAL SCORES'
+   $('result').textContent=[...m.p].sort((a,b)=>b.score-a.score).map(p=>p.name+'   '+p.score).join('\n')
+  }
+ }
+ ws.onclose=e=>{playing=false;$('panel').hidden=false;$('finish').hidden=false;$('again').hidden=true;$('titleText').textContent=e.reason||'Disconnected';$('result').textContent='Reload to reconnect'}
+}
+$('solo').onclick=()=>start(true);$('host').onclick=()=>start(false)
+$('again').onclick=()=>ws.send('again')
+$('invite').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('invite').textContent='Copied!';setTimeout(()=>$('invite').textContent='Copy room link',1500)}catch{prompt('Room link',link)}}
+const keys=new Set(),sticks=new Map()
+let mouse=null
+onkeydown=e=>keys.add(e.code);onkeyup=e=>keys.delete(e.code)
+onblur=()=>{keys.clear();sticks.clear();mouse=null}
+cv.onpointerdown=e=>{
+ cv.setPointerCapture(e.pointerId)
+ if(e.pointerType==='mouse')mouse=e
+ else sticks.set(e.pointerId,{x:e.clientX,y:e.clientY,left:e.clientX<innerWidth/2,dx:0,dy:0})
+}
+cv.onpointermove=e=>{
+ if(e.pointerType==='mouse'&&mouse)mouse=e
+ const s=sticks.get(e.pointerId)
+ if(s){const x=e.clientX-s.x,y=e.clientY-s.y,d=Math.max(42,Math.hypot(x,y));s.dx=x/d;s.dy=y/d}
+}
+cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{sticks.delete(e.pointerId);if(e.pointerType==='mouse')mouse=null}
+function view(){return Math.min(innerWidth/1200,innerHeight/680)}
+setInterval(()=>{
+ if(!playing||ws.readyState!==1)return
+ const down=(a,b)=>Number(keys.has('Key'+a)||keys.has('Arrow'+b))
+ let x=down('D','Right')-down('A','Left'),y=down('S','Down')-down('W','Up'),ax=0,ay=0
+ const p=state.p.find(q=>q.id===me)
+ if(mouse&&p){
+  ax=(mouse.clientX-innerWidth/2)/view()+600-p.x;ay=(mouse.clientY-innerHeight/2)/view()+340-p.y
+  const d=Math.hypot(ax,ay)||1;ax/=d;ay/=d
+ }
+ for(const s of sticks.values())if(s.left){x=s.dx;y=s.dy}else{ax=s.dx;ay=s.dy}
+ ws.send(JSON.stringify([x,y,ax,ay]))
+},33)
+function rect(x,y,w,h,col,r=0){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function dot(x,y,r,col){rect(x-r,y-r,r*2,r*2,col,r)}
+function label(t,x,y,size,col='#fff7dc'){c.fillStyle=col;c.font='bold '+size+'px system-ui';c.textAlign='center';c.fillText(t,x,y)}
+function draw(t){
+ const z=view(),dpr=Math.min(devicePixelRatio,2),W=innerWidth,H=innerHeight
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ c.setTransform(dpr,0,0,dpr,0,0);rect(0,0,W,H,'#07172b')
+ c.save();c.translate(W/2,H/2);c.scale(z,z);c.translate(-600,-340)
+ c.beginPath();c.rect(0,0,1200,680);c.clip()
+ const sky=c.createLinearGradient(0,0,0,680)
+ sky.addColorStop(0,'#102343');sky.addColorStop(.65,'#426692');sky.addColorStop(1,'#f09879');rect(0,0,1200,680,sky)
+ for(let i=1;i<150;i++)dot(i*137%1200,i*i%490,1+i%2,'#e6fffc65')
+ dot(855,265,132,'#ffdf9c22');dot(855,265,109,'#ffdf9c')
+ for(let i=0;i<23;i++){
+ const x=i*56,y=510+90*Math.sin(i*7)
+ rect(x,y,50,300,'#152c50aa',23);rect(x+23,y-48,4,56,'#152c50aa');dot(x+25,y-48,4,'#ffae80')
+ for(let j=0;j<6;j++)rect(x+9,y+25+j*18,32,3,'#ffc98a55')
+ }
+ for(const [x,y,w] of [...platforms,[0,675,1200]]){
+ rect(x+14,y+4,w-28,22,'#132e4b',12);rect(x,y,w,14,'#091d38',7);rect(x,y,w,5,'#80edd9',3)
+ for(let k=20;k<w-15;k+=28)rect(x+k,y+14,10,4,'#efae67',2)
+ }
+ if(state){
+ const dt=Math.min(.05,Math.max(0,(t-stamp)/1000))
+ for(const b of state.b){const x=physics.advance(b.x,b.vx,dt),y=physics.advance(b.y,b.vy,dt);dot(x,y,10,'#ffb34555');dot(x,y,5,'#fff1a0')}
+ for(const p of state.p){
+ const mine=p.id===me,ink='#071b33',color=mine?'#74ffda':'#ff856e'
+ if(p.dead){if(mine)label('Returning in '+Math.ceil(p.dead/60),600,355,32);continue}
+ c.save();c.translate(physics.advance(p.x,p.vx,dt),physics.advance(p.y,p.vy,dt))
+ if(p.safe)dot(0,0,30,'#abffff55')
+ if(p.jet)for(const x of [-11,11])rect(x-3,11,6,14+Math.random()*11,'#ffce67',3)
+ c.save();c.rotate(Math.atan2(p.ay,p.ax));rect(0,-6,32,12,ink,4);rect(24,-5,9,10,color,2);c.restore()
+ rect(-21,-17,42,35,ink,16);rect(-18,-15,36,30,color,14)
+ rect(-15+p.ax*3,-9,30,17,ink,9)
+ for(const x of [-6,6])dot(x+p.ax*5,p.ay*3,3,'#fff7da')
+ rect(-23,-27,46,5,ink);rect(-23,-27,.46*p.hp,5,color)
+ label((mine?'◆ ':'')+p.name+' · '+p.score,0,p.y<60?44:-33,17)
+ c.restore()
+ }
+ rect(440,5,320,43,'#081d38dd',18)
+ label(state.p.length===1?'Waiting · Share room link':Math.ceil(state.time/60)+'s   /   '+state.p.length+' pilots   /   Goal 8',600,34,21)
+ }
+ c.restore()
+ if(playing&&navigator.maxTouchPoints)for(const left of [true,false]){
+ const s=[...sticks.values()].find(a=>a.left===left)||{x:left?82:W-82,y:H-78,dx:0,dy:0}
+ dot(s.x,s.y,54,'#dfffff26');dot(s.x+s.dx*42,s.y+s.dy*42,22,'#a5fff588');label(left?'FLY':'FIRE',s.x,s.y+5,12)
+ }
+ requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)
+</script></html>

@@ -1,0 +1,30 @@
+namespace driftbell
+
+@export("velocity")
+pub fn velocity(speed: f64, axis: f64, gravity: f64, dt: f64) -> f64 {
+    (speed + (gravity + axis * 1540.0) * dt) / (1.0 + 4.0 * dt)
+}
+
+@export("advance")
+pub fn advance(pos: f64, speed: f64, dt: f64) -> f64 {
+    pos + speed * dt
+}
+
+@export("hit")
+pub fn hit(dx: f64, dy: f64) -> i32 {
+    if dx * dx + dy * dy <= 484.0 { return 1 }
+    0
+}
+
+@export("damage")
+pub fn damage(hp: i32) -> i32 {
+    if hp <= 25 { return 0 }
+    hp - 25
+}
+
+test "flight and impacts" {
+    assert velocity(0.0, -1.0, 600.0, 0.02) < 0.0
+    assert hit(14.0, 14.0) == 1
+    assert hit(24.0, 0.0) == 0
+    assert damage(25) == 0
+}
