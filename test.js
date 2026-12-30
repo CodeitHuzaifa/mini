@@ -17,8 +17,8 @@ child.stdout.once('data',async line=>{
   if(q.dead)dead=true
   if(dead&&!q.dead&&q.hp===100&&me.score>=1){respawn=true;resolve()}
   const x=q.x-me.x,y=q.y-me.y,d=Math.hypot(x,y)||1
-  a.send(JSON.stringify([Math.max(-1,Math.min(1,x/180)),1,x/d,y/d]))
-  b.send('[0,1,0,0]')
+  a.send(JSON.stringify([0,-.389,x/d,y/d]))
+  b.send('[0,-0.389,0,0]')
  }))
  assert(respawn)
  const rest=await Promise.all(Array.from({length:8},open))
