@@ -30,8 +30,43 @@ function bake(rocks){
  }
  return strips
 }
-const arenas=[canyon,canyon.map(([x,a,b])=>[1840-x-40*(a.length-1),a.slice().reverse(),b.slice().reverse()])]
+// Outer caverns, opposing stepped walls, open cross and a suspended center block.
+function slab(x,y,width,height){
+ const n=width/40+1
+ return [x,Array(n).fill(y),Array(n).fill(y+height)]
+}
+const walls=[
+ slab(320,216,440,48),slab(712,264,40,84),slab(752,300,80,48),
+ slab(792,348,40,84),slab(472,384,240,48),slab(472,432,40,126),
+ slab(312,558,200,48),slab(312,606,40,132),
+ slab(472,690,280,48),slab(712,606,40,84),slab(752,606,80,48),
+ slab(792,546,40,60),slab(312,806,520,48)
+]
+const mirror=([x,a,b])=>[1840-x-40*(a.length-1),a.slice().reverse(),b.slice().reverse()]
+const temple=[
+ ...walls,...walls.map(mirror),slab(880,465,80,40),
+ [0,[245,220,235,280,311,315,300],[390,385,357,350,364,374,353]],
+ [0,[595,610,644,639,611,579,567],[755,745,722,714,690,702,685]],
+ [1600,[320,295,310,334,295,261,235],[386,410,399,411,398,406,366]],
+ [1600,[590,569,550,593,625,615,582],[702,716,737,736,726,719,713]],
+ slab(0,990,1840,130)
+]
+const dunes=[
+ [0,[280,252,238,256,297,349,385,413,430],[565,542,521,504,492,491,478,494,478]],
+ [440,[339,292,265,249,276,319,363,405,459,499],[417,399,382,389,400,436,482,521,556,563]],
+ [856,[0,0,0,0,0,0,0,0],[148,210,266,310,357,392,423,401]],
+ [936,[504,517,548,574,600,624,641,637,611,589,544,513,501],[604,635,642,668,698,712,734,753,739,709,669,631,573]],
+ [1240,[261,256,291,356,404,418,394,348,298,269,268,309,372,403,422,409],[345,371,410,443,469,506,511,498,460,431,409,428,462,505,504,483]],
+ [0,[739,715,705,697,690,653,626,586,562,577,601,623,636,652,690,727,758,770,744,686],[838,820,802,785,774,747,719,695,674,686,717,735,756,775,803,823,842,858,839,790]],
+ [1540,[718,653,616,590,619,658,675,657,651],[811,779,746,718,724,766,794,803,786]],
+ slab(0,990,1840,130)
+]
+const arenas=[dunes,temple,canyon]
 const maps=arenas.map(bake)
+// Bin the strips once instead of scanning the entire map for every projectile substep.
+const bins=maps.map(map=>Array.from({length:58},(_,i)=>map.filter(([x,y,l])=>x+l>=i*32-16&&x<=(i+1)*32+16)))
+const nearby=(r,x)=>bins[r.arena][Math.max(0,Math.min(57,Math.floor(x/32)))]
+const blocked=(r,x,y)=>nearby(r,x).some(([l,t,w,h])=>x>=l&&x<=l+w&&y>=t&&y<=t+h)
 function hurt(r,p,id,amount){
  for(let i=0;i<amount;i++)p.hp=w.damage(p.hp)
  p.healDelay=300
@@ -43,14 +78,14 @@ function hurt(r,p,id,amount){
  }
 }
 function explosives(r){
- const solid=(x,y)=>x<6||x>1834||y<6||r.map.some(([l,t,w,h])=>x>=l&&x<=l+w&&y>=t&&y<=t+h)
+ const solid=(x,y)=>x<6||x>1834||y<6||blocked(r,x,y)
  r.g=r.g.filter(g=>{
-  g.vy+=780*dt
+  g.vy=w.fall(g.vy,dt)
   for(let i=0;i<2;i++){
    const x=g.x+g.vx*dt/2,y=g.y+g.vy*dt/2
-   if(solid(x,g.y))g.vx*=-.54
+   if(solid(x,g.y))g.vx=w.rebound(g.vx,0)
    else g.x=x
-   if(solid(g.x,y)){g.vy*=-.46;g.vx*=.75}
+   if(solid(g.x,y)){g.vy=w.rebound(g.vy,1);g.vx*=.76}
    else g.y=y
   }
   if(--g.fuse)return true
@@ -60,7 +95,7 @@ function explosives(r){
    if(d>146||p.dead||p.safe)continue
    let clear=true
    for(let k=4;k<d;k+=4)if(solid(g.x+dx*k/d,g.y+dy*k/d)){clear=false;break}
-   if(clear)hurt(r,p,g.id,d<57?4:d<104?3:1)
+   if(clear)hurt(r,p,g.id,w.blast(d))
   }
   return false
  })
@@ -68,11 +103,11 @@ function explosives(r){
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 function spawn(p){
- Object.assign(p,{x:[450,720,1120,1410,180,600,1250,820,80,1500][((p.slot||0)+(p.deaths||0)*3)%10],y:115,healDelay:0,grenade:0,throwing:false,jet:false,vx:0,vy:0,hp:100,dead:0,safe:60,cool:0,ax:1,ay:0})
- if(p.x>850&&p.x<1010)p.x=1050
+ Object.assign(p,{x:[450,720,1120,1410,180,600,1250,800,80,1500][((p.slot||0)+(p.deaths||0)*3)%10],y:115,healDelay:0,grenade:0,throwing:false,jet:false,vx:0,vy:0,hp:100,dead:0,safe:60,cool:0,ax:1,ay:0})
+ if(p.x>835&&p.x<1150)p.x=1170
 }
 function reset(r){
- r.arena=r.arena===0?1:0;r.map=maps[r.arena];r.g=[]
+ r.arena=((r.arena??-1)+1)%arenas.length;r.map=maps[r.arena];r.g=[]
  r.events=[];r.b=[];r.time=5400;r.end='';r.tick=0
  for(const p of r.p){spawn(p);p.score=0}
 }
@@ -99,11 +134,15 @@ function step(r){
     if(dist(q)<580){ax=q.x-p.x;ay=q.y-p.y+48*Math.sin(r.tick/20+p.id)}
    }
   }
+  const norm=Math.max(1,Math.hypot(mx,my))
+  mx/=norm;my/=norm
+  const d=Math.hypot(ax,ay)
+  if(d>.15){p.ax=ax/d;p.ay=ay/d}
   if(p.throwing){
-   p.throwing=false
+   const launch=p.throwing;p.throwing=false
    if(!p.grenade){
     p.grenade=240;p.safe=0
-    r.g.push({id:p.id,x:p.x,y:p.y,vx:p.ax*470,vy:p.ay*470-180,fuse:84})
+    r.g.push({id:p.id,x:p.x,y:p.y,vx:w.launch(launch.x??p.ax,p.vx,launch.power),vy:w.launch(launch.y??p.ay,p.vy,launch.power)-22,fuse:78})
     r.events.push([5,p.x,p.y,p.id])
    }
   }
@@ -111,30 +150,30 @@ function step(r){
   if(p.bot&&Math.abs(p.vx)<8&&Math.abs(mx)>.2)p.lift=40
   if(p.bot&&p.lift>0){my=-1;p.lift--}
   if(p.bot&&p.y>800&&r.tick%180<80)my=-1
-  p.jet=my<-.16
+  p.jet=my<-.14||(!p.grounded&&Math.abs(mx)>.45&&my<.36)
   if(p.healDelay>0)p.healDelay--
   else if(p.hp<100&&r.tick%3===0)p.hp++
-  p.vx=w.velocity(p.vx,mx,0,dt)
-  p.vy=w.velocity(p.vy,p.jet?my*1.52:Math.max(my,0),910,dt)
+  p.vx=w.flight(p.vx,mx,0,+p.jet,dt)
+  p.vy=w.flight(p.vy,my,1,+p.jet,dt);p.grounded=false
   p.x=clamp(w.advance(p.x,p.vx,dt),14,1826)
-  for(const [x,y,l,h] of r.map)if(p.y+24>y&&p.y-22<y+h&&p.x+14>x&&p.x-14<x+l){
+  for(const [x,y,l,h] of nearby(r,p.x))if(p.y+24>y&&p.y-22<y+h&&p.x+14>x&&p.x-14<x+l){
    if(p.y+24-y<=12&&p.vy>=0){p.y=y-24;continue}
    p.x=p.vx>0?x-14:x+l+14;p.vx=0
   }
   p.y=clamp(w.advance(p.y,p.vy,dt),22,966)
-  for(const [x,y,l,h] of r.map)if(p.x+14>x&&p.x-14<x+l&&p.y+24>y&&p.y-22<y+h){
-   p.y=p.vy>0?y-24:y+h+22;p.vy=0
+  for(const [x,y,l,h] of nearby(r,p.x))if(p.x+14>x&&p.x-14<x+l&&p.y+24>y&&p.y-22<y+h){
+   p.grounded=p.vy>0;p.y=p.grounded?y-24:y+h+22;p.vy=0
   }
   if(p.y===22||p.y===966)p.vy=0
   if(p.grenade)p.grenade--
-  const d=Math.hypot(ax,ay)
   p.cool--
   if(d>.15){
-   p.ax=ax/d;p.ay=ay/d
    if(fire&&p.cool<=0){
     r.events.push([0,p.x,p.y,p.id])
-    p.cool=p.bot?14:6;p.safe=0
-    r.b.push({id:p.id,x:p.x,y:p.y,vx:p.ax*1350,vy:p.ay*1350,life:45,travel:0})
+    p.cool=p.bot?14:7;p.safe=0
+    const spread=(p.shots||0)%6;p.shots=(p.shots||0)+1
+    const drift=[0,-.012,.018,-.021,.008,.014][spread]
+    r.b.push({id:p.id,x:p.x,y:p.y,vx:w.shot(p.ax,-p.ay,drift),vy:w.shot(p.ay,p.ax,drift),life:45,travel:0})
    }
   }
  }
@@ -143,8 +182,8 @@ function step(r){
   // Sweep the barrel on launch so a shot cannot skip nearby cover.
   const steps=b.travel===0?8:3
   for(let i=0;i<steps;i++){
-  b.x=w.advance(b.x,b.vx,dt/3);b.y=w.advance(b.y,b.vy,dt/3);b.travel+=7.5
-  if(r.map.some(([x,y,l,h])=>b.x>=x&&b.x<=x+l&&b.y>=y&&b.y<=y+h)){
+  b.x=w.advance(b.x,b.vx,dt/3);b.y=w.advance(b.y,b.vy,dt/3);b.travel+=1280*dt/3
+  if(blocked(r,b.x,b.y)){
    r.events.push([1,b.x,b.y,b.id]);return false
   }
   for(const p of r.p){
@@ -169,7 +208,7 @@ sockets.on('connection',(s,req)=>{
  if(!rooms.has(code)&&rooms.size>=32)return s.close(1013,'Server busy')
  if(!rooms.has(code)){
   const r={seq:0,p:[],clients:new Map(),inputs:new Map()}
-  reset(r);rooms.set(code,r)
+  r.arena=clamp(Number.parseInt(url.searchParams.get('map'),10)||0,0,arenas.length-1)-1;reset(r);rooms.set(code,r)
  }
  const r=rooms.get(code)
  if(r.clients.size>=10)return s.close(1008,'Room full')
@@ -177,17 +216,22 @@ sockets.on('connection',(s,req)=>{
  const p=player(r,/^[0-7]$/.test(pick||'')?Number(pick):r.clients.size%8)
  r.clients.set(s,p)
  if(r.clients.size===1&&url.searchParams.has('solo'))for(const i of [1,3,6])player(r,(p.hero+i)%8,true)
- if(r.clients.size===2){r.p=r.p.filter(q=>!q.bot);reset(r)}
+ if(r.clients.size===2){r.p=r.p.filter(q=>!q.bot);r.arena--;reset(r)}
  s.send(JSON.stringify({id:p.id,arenas,maps}))
  s.on('error',()=>s.terminate())
  let windowStart=performance.now(),messages=0
  s.on('message',data=>{
   if(performance.now()-windowStart>=1000){windowStart=performance.now();messages=0}
   if(++messages>180)return s.close(1008,'Too many inputs')
-  if(data.toString()==='throw'&&!p.dead&&!r.end&&r.p.length>1){p.throwing=true;return}
+  if(data.toString()==='throw'&&!p.dead&&!r.end&&r.p.length>1){p.throwing={power:1};return}
   if(data.toString()==='again'&&r.end){reset(r);return}
   try{
    const a=JSON.parse(data)
+   if(a?.type==='lob'&&!p.dead&&!r.end&&r.p.length>1&&[a.x,a.y,a.power].every(Number.isFinite)){
+    const n=Math.hypot(a.x,a.y)
+    if(n>.01)p.throwing={x:a.x/n,y:a.y/n,power:clamp(a.power,0,1)}
+    return
+   }
    if(Array.isArray(a)&&(a.length===4||a.length===5)&&a.every(Number.isFinite))r.inputs.set(p.id,a.map(v=>clamp(v,-1,1)))
   }catch{}
  })
@@ -221,4 +265,4 @@ setInterval(()=>{
  }
  }
 },8)
-server.listen(process.env.PORT||3055,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))
+server.listen(process.env.PORT||3056,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))

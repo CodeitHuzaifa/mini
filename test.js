@@ -17,8 +17,8 @@ child.stdout.once('data',async line=>{
   if(q.dead)dead=true
   if(dead&&!q.dead&&q.hp===100&&me.score>=1){respawn=true;resolve()}
   const x=q.x-me.x,y=q.y-me.y,d=Math.hypot(x,y)||1
-  a.send(JSON.stringify([0,-.389,x/d,y/d]))
-  b.send('[0,-0.389,0,0]')
+  a.send(JSON.stringify([0,-1,x/d,y/d]))
+  b.send('[0,-1,0,0]')
  }))
  assert(respawn)
  const rest=await Promise.all(Array.from({length:8},open))
@@ -50,7 +50,7 @@ const pair=await Promise.all([0,1].map(i=>new Promise(resolve=>{
  const s=new WS(room.replace('checks','healing')+i)
  s.on('message',data=>{
   const m=JSON.parse(data)
-  if(m.id){s.id=m.id;s.send('[0,-0.389,0,0,0]');resolve(s)}
+  if(m.id){s.id=m.id;s.send('[0,-1,0,0,0]');resolve(s)}
   else s.last=m
  })
 })))
@@ -59,9 +59,9 @@ const victim=()=>target.last?.p.find(q=>q.id===target.id)
 const waitFor=async test=>{while(!test())await new Promise(resolve=>setTimeout(resolve,10))}
 await waitFor(()=>victim()?.safe===0)
 async function shot(hp){
- attacker.send('[0,-0.389,1,0,1]')
+ attacker.send('[0,-1,1,0,1]')
  await waitFor(()=>attacker.last.events.some(e=>e[0]===0&&e[3]===attacker.id))
- attacker.send('[0,-0.389,1,0,0]')
+ attacker.send('[0,-1,1,0,0]')
  await waitFor(()=>victim().hp===hp)
 }
 await shot(75)
@@ -79,11 +79,11 @@ attacker.send('throw')
 await waitFor(()=>target.last.events.some(e=>e[0]===4))
 assert.equal(target.last.g.length,0)
 assert(target.last.p.find(p=>p.id===attacker.id).grenade>0)
-attacker.send('[0,-0.389,-1,0,1]')
+attacker.send('[0,-1,-1,0,1]')
 let count=0
 attacker.on('message',msg=>{count+=JSON.parse(msg).events.filter(e=>e[0]===0&&e[3]===attacker.id).length})
 await new Promise(resolve=>setTimeout(resolve,2600))
-assert(count>=24)
+assert(count>=22)
 console.log('PASS fuse, cooldown and continuous fire',count)
 
  }finally{clearTimeout(timeout);child.kill()}

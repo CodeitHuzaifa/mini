@@ -28,3 +28,61 @@ test "flight and impacts" {
     assert hit(24.0, 0.0) == 0
     assert damage(25) == 0
 }
+
+@export("flight")
+pub fn flight(speed: f64, axis: f64, vertical: i32, thrust: i32, dt: f64) -> f64 {
+    if vertical == 1 {
+        if thrust == 1 {
+            return (speed + axis * 1200.0 * dt) / (1.0 + 5.4 * dt)
+        }
+        return (speed + (610.0 + axis * 330.0) * dt) / (1.0 + 2.15 * dt)
+    }
+    if thrust == 1 {
+        return (speed + axis * 1440.0 * dt) / (1.0 + 6.3 * dt)
+    }
+    (speed + axis * 860.0 * dt) / (1.0 + 4.3 * dt)
+}
+
+@export("launch")
+pub fn launch(axis: f64, carrier: f64, power: f64) -> f64 {
+    axis * (205.0 + 175.0 * power) + carrier * 0.28
+}
+
+@export("fall")
+pub fn fall(speed: f64, dt: f64) -> f64 {
+    speed + 402.0 * dt
+}
+
+@export("rebound")
+pub fn rebound(speed: f64, floor: i32) -> f64 {
+    if floor == 1 {
+        if speed * speed < 625.0 { return 0.0 }
+        return speed * -0.39
+    }
+    speed * -0.58
+}
+
+@export("shot")
+pub fn shot(axis: f64, perpendicular: f64, drift: f64) -> f64 {
+    (axis + perpendicular * drift) * 1280.0
+}
+
+@export("blast")
+pub fn blast(distance: f64) -> i32 {
+    if distance < 52.0 { return 4 }
+    if distance < 91.0 { return 3 }
+    if distance < 124.0 { return 2 }
+    if distance <= 146.0 { return 1 }
+    0
+}
+
+test "projectiles and flight" {
+    assert flight(0.0, -1.0, 1, 1, 0.01) < 0.0
+    assert flight(0.0, 0.0, 1, 0, 0.01) > 0.0
+    assert launch(1.0, 0.0, 1.0) == 380.0
+    assert fall(-201.0, 0.5) == 0.0
+    assert rebound(20.0, 1) == 0.0
+    assert rebound(200.0, 1) < 0.0
+    assert shot(1.0, 0.0, 0.0) == 1280.0
+    assert blast(147.0) == 0
+}
