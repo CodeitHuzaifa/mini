@@ -7,10 +7,11 @@ const server=http.createServer((req,res)=>{
  fs.createReadStream(__dirname+'/public/'+file[0]).pipe(res)
 })
 const w=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(__dirname+'/public/game.wasm'))).exports
-const rooms=new Map(),dt=1/60, platforms=[[0,990,1840,130],[0,435,280,135],[430,285,275,85],[750,550,360,155],[1135,245,305,105],[1550,475,290,105],[305,760,310,110],[1280,770,260,220],[880,0,100,185]]
+const names=['Babadul','Maithoo','Topenaldo','Vasmool','Boroi','Gojor','Molla Pong','Daddyzifa']
+const rooms=new Map(),dt=1/60, platforms=[[0,990,1840,130],[0,400,245,195],[365,297,290,82],[740,493,345,120],[1135,255,295,98],[1580,455,260,125],[290,762,310,228],[1290,750,265,240],[909,0,92,169],[0,805,114,52],[1710,794,130,62],[860,842,140,50]]
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 function spawn(p){
- Object.assign(p,{x:180+((p.id*270+(p.deaths||0)*455)%1350),y:115,fuel:100,ammo:20,reload:0,jet:false,vx:0,vy:0,hp:100,dead:0,safe:60,cool:0,ax:1,ay:0})
+ Object.assign(p,{x:[450,720,1120,1410,180,600,1250,820,80,1500][((p.slot||0)+(p.deaths||0)*3)%10],y:115,healDelay:0,ammo:20,reload:0,jet:false,vx:0,vy:0,hp:100,dead:0,safe:60,cool:0,ax:1,ay:0})
  if(p.x>850&&p.x<1010)p.x=1050
 }
 function reset(r){
@@ -18,8 +19,12 @@ function reset(r){
  r.events=[];r.b=[];r.time=5400;r.end='';r.tick=0
  for(const p of r.p){spawn(p);p.score=0}
 }
-function player(r,name,bot=false){
- const p={id:++r.seq,name,bot,score:0}
+function player(r,hero,bot=false){
+ const name=names[hero]
+ let suffix=1,slot=0
+ while(r.p.some(p=>p.name===(suffix===1?name:name+' #'+suffix)))suffix++
+ while(r.p.some(p=>p.slot===slot))slot++
+ const p={id:++r.seq,slot,hero,name:suffix===1?name:name+' #'+suffix,bot,score:0}
  spawn(p);r.p.push(p);return p
 }
 function step(r){
@@ -41,10 +46,9 @@ function step(r){
   if(p.bot&&Math.abs(p.vx)<8&&Math.abs(mx)>.2)p.lift=40
   if(p.bot&&p.lift>0){my=-1;p.lift--}
   if(p.bot&&p.y>800&&r.tick%180<80)my=-1
-  if(p.fuel<1)p.empty=true
-  if(p.fuel>25)p.empty=false
-  p.jet=my<-.16&&!p.empty
-  p.fuel=clamp(p.fuel+(p.jet?-.62:.43),0,100)
+  p.jet=my<-.16
+  if(p.healDelay>0)p.healDelay--
+  else if(p.hp<100&&r.tick%3===0)p.hp++
   p.vx=w.velocity(p.vx,mx,0,dt)
   p.vy=w.velocity(p.vy,p.jet?my*1.52:Math.max(my,0),910,dt)
   p.x=clamp(w.advance(p.x,p.vx,dt),14,1826)
@@ -79,7 +83,7 @@ function step(r){
   }
   for(const p of r.p){
    if(p.id===b.id||p.dead||p.safe||!w.hit(p.x-b.x,p.y-b.y))continue
-   p.hp=w.damage(p.hp)
+   p.hp=w.damage(p.hp);p.healDelay=300
    r.events.push([p.hp?2:3,p.x,p.y,b.id,p.id])
    if(!p.hp){
     p.dead=120;p.deaths=(p.deaths||0)+1
@@ -107,9 +111,10 @@ sockets.on('connection',(s,req)=>{
  }
  const r=rooms.get(code)
  if(r.clients.size>=10)return s.close(1008,'Room full')
- const p=player(r,(url.searchParams.get('name')||'').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,12)||'Pilot '+(r.seq+1))
+ const pick=url.searchParams.get('hero')
+ const p=player(r,/^[0-7]$/.test(pick||'')?Number(pick):r.clients.size%8)
  r.clients.set(s,p)
- if(r.clients.size===1&&url.searchParams.has('solo'))for(const n of ['Kite','Pip','Moss'])player(r,n,true)
+ if(r.clients.size===1&&url.searchParams.has('solo'))for(const i of [1,3,6])player(r,(p.hero+i)%8,true)
  if(r.clients.size===2){r.p=r.p.filter(q=>!q.bot);reset(r)}
  s.send(JSON.stringify({id:p.id,platforms}))
  s.on('error',()=>s.terminate())
@@ -125,8 +130,13 @@ sockets.on('connection',(s,req)=>{
   if(!r.clients.size)rooms.delete(code)
  })
 })
-let tick=0
+let tick=0,last=performance.now(),lag=0
 setInterval(()=>{
+ const now=performance.now()
+ lag+=Math.min(now-last,250)
+ last=now
+ while(lag>=1000/60){
+ lag-=1000/60
  tick++
  for(const r of rooms.values()){
   if(r.p.length>1)step(r)
@@ -135,5 +145,6 @@ setInterval(()=>{
    for(const s of r.clients.keys())if(s.readyState===1&&s.bufferedAmount<65536)s.send(msg)
   }
  }
-},1000/60)
-server.listen(process.env.PORT||3051,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))
+ }
+},8)
+server.listen(process.env.PORT||3053,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))

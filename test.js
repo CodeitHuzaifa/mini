@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),{fork}=require('node:child_process'),WS=require('ws')
 const child=fork('./server.js',[],{silent:true,env:{...process.env,HOST:'127.0.0.1',PORT:'0'}})
-const timeout=setTimeout(()=>{child.kill();throw Error('timeout')},20000)
+const timeout=setTimeout(()=>{child.kill();throw Error('timeout')},30000)
 child.stderr.pipe(process.stderr)
 child.stdout.once('data',async line=>{
  const url='ws://127.0.0.1:'+String(line).trim().split(' ').pop()+'/?room=testroom'
@@ -26,5 +26,53 @@ child.stdout.once('data',async line=>{
  await new Promise(resolve=>extra.once('close',(n)=>{assert.equal(n,1008);resolve()}))
  assert.equal(new Set([a,b,...rest].map(s=>s.id)).size,10)
  console.log('PASS live hits, knockout, score, respawn, 10 players and full room rejection')
+const names=['Babadul','Maithoo','Topenaldo','Vasmool','Boroi','Gojor','Molla Pong','Daddyzifa']
+const room='ws://127.0.0.1:'+String(line).trim().split(' ').pop()+'/?room=checks&hero='
+const checks=await Promise.all([...names, names[0]].map((_,i)=>new Promise(resolve=>{
+ const s=new WS(room+(i%8))
+ s.on('message',data=>{
+  const m=JSON.parse(data)
+  if(m.id){s.id=m.id;resolve(s);s.send('[0,-1,0,0,0]')}
+  else s.last=m
+ })
+})))
+await new Promise(resolve=>setTimeout(resolve,3200))
+for(const [i,s] of checks.entries()){
+ const p=s.last.p.find(q=>q.id===s.id)
+ assert.equal(p.hero,i%8)
+ assert(p.name.startsWith(names[i%8]))
+ assert(p.jet&&p.y===22)
+ s.close()
+}
+assert.equal(new Set(checks[0].last.p.map(p=>p.name)).size,9)
+console.log('PASS eight fixed characters, duplicate labels and sustained flight')
+const pair=await Promise.all([0,1].map(i=>new Promise(resolve=>{
+ const s=new WS(room.replace('checks','healing')+i)
+ s.on('message',data=>{
+  const m=JSON.parse(data)
+  if(m.id){s.id=m.id;s.send('[0,-0.389,0,0,0]');resolve(s)}
+  else s.last=m
+ })
+})))
+const [attacker,target]=pair
+const victim=()=>target.last?.p.find(q=>q.id===target.id)
+const waitFor=async test=>{while(!test())await new Promise(resolve=>setTimeout(resolve,10))}
+await waitFor(()=>victim()?.safe===0)
+async function shot(hp){
+ attacker.send('[0,-0.389,1,0,1]')
+ await waitFor(()=>attacker.last.p.find(q=>q.id===attacker.id).ammo===hp/25+16)
+ attacker.send('[0,-0.389,1,0,0]')
+ await waitFor(()=>victim().hp===hp)
+}
+await shot(75)
+await new Promise(resolve=>setTimeout(resolve,1200))
+await shot(50)
+const start=Date.now()
+await waitFor(()=>victim().hp>50)
+assert(Date.now()-start>4550&&Date.now()-start<5500)
+console.log('PASS regeneration started after last hit in',Date.now()-start,'ms')
+await waitFor(()=>victim().hp===100)
+console.log('PASS full recovery')
+
  }finally{clearTimeout(timeout);child.kill()}
 })
