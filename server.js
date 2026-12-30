@@ -163,8 +163,10 @@ function step(r){
 }
 const sockets=new WebSocketServer({server,maxPayload:512})
 sockets.on('connection',(s,req)=>{
+ s.on('pong',()=>{s.awaitingPong=false})
  const url=new URL('http://localhost'+req.url),code=url.searchParams.get('room')||''
  if(!/^[a-z0-9]{6,16}$/.test(code||''))return s.close(1008,'Invalid room')
+ if(!rooms.has(code)&&rooms.size>=32)return s.close(1013,'Server busy')
  if(!rooms.has(code)){
   const r={seq:0,p:[],clients:new Map(),inputs:new Map()}
   reset(r);rooms.set(code,r)
@@ -178,7 +180,10 @@ sockets.on('connection',(s,req)=>{
  if(r.clients.size===2){r.p=r.p.filter(q=>!q.bot);reset(r)}
  s.send(JSON.stringify({id:p.id,arenas,maps}))
  s.on('error',()=>s.terminate())
+ let windowStart=performance.now(),messages=0
  s.on('message',data=>{
+  if(performance.now()-windowStart>=1000){windowStart=performance.now();messages=0}
+  if(++messages>180)return s.close(1008,'Too many inputs')
   if(data.toString()==='throw'&&!p.dead&&!r.end&&r.p.length>1){p.throwing=true;return}
   if(data.toString()==='again'&&r.end){reset(r);return}
   try{
@@ -191,6 +196,13 @@ sockets.on('connection',(s,req)=>{
   if(!r.clients.size)rooms.delete(code)
  })
 })
+const heartbeat=setInterval(()=>{
+ for(const s of sockets.clients){
+  if(s.awaitingPong){s.terminate();continue}
+  s.awaitingPong=true;s.ping()
+ }
+},25000)
+heartbeat.unref()
 let tick=0,last=performance.now(),lag=0
 setInterval(()=>{
  const now=performance.now()
