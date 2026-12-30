@@ -26,13 +26,20 @@ child.stdout.once('data',async line=>{
  await new Promise(resolve=>extra.once('close',(n)=>{assert.equal(n,1008);resolve()}))
  assert.equal(new Set([a,b,...rest].map(s=>s.id)).size,10)
  console.log('PASS live hits, knockout, score, respawn, 10 players and full room rejection')
+// A held input is refreshed by the browser. Stale input expires after 950 ms.
+function hold(s,msg){
+ clearInterval(s.repeat)
+ s.send(msg)
+ s.repeat=setInterval(()=>s.send(msg),240)
+ s.once('close',()=>clearInterval(s.repeat))
+}
 const names=['Babadul','Maithoo','Topenaldo','Vasmool','Boroi','Rifat Gojor','Molla Pong','Daddyzifa']
 const room='ws://127.0.0.1:'+String(line).trim().split(' ').pop()+'/?room=checks&hero='
 const checks=await Promise.all([...names, names[0]].map((_,i)=>new Promise(resolve=>{
  const s=new WS(room+(i%8))
  s.on('message',data=>{
   const m=JSON.parse(data)
-  if(m.id){s.id=m.id;resolve(s);s.send('[0,-1,0,0,0]')}
+  if(m.id){s.id=m.id;resolve(s);hold(s,'[0,-1,0,0,0]')}
   else s.last=m
  })
 })))
@@ -50,7 +57,7 @@ const pair=await Promise.all([0,1].map(i=>new Promise(resolve=>{
  const s=new WS(room.replace('checks','healing')+i)
  s.on('message',data=>{
   const m=JSON.parse(data)
-  if(m.id){s.id=m.id;s.send('[0,-1,0,0,0]');resolve(s)}
+  if(m.id){s.id=m.id;hold(s,'[0,-1,0,0,0]');resolve(s)}
   else s.last=m
  })
 })))
@@ -59,9 +66,9 @@ const victim=()=>target.last?.p.find(q=>q.id===target.id)
 const waitFor=async test=>{while(!test())await new Promise(resolve=>setTimeout(resolve,10))}
 await waitFor(()=>victim()?.safe===0)
 async function shot(hp){
- attacker.send('[0,-1,1,0,1]')
+ hold(attacker,'[0,-1,1,0,1]')
  await waitFor(()=>attacker.last.events.some(e=>e[0]===0&&e[3]===attacker.id))
- attacker.send('[0,-1,1,0,0]')
+ hold(attacker,'[0,-1,1,0,0]')
  await waitFor(()=>victim().hp===hp)
 }
 await shot(75)
@@ -79,7 +86,7 @@ attacker.send('throw')
 await waitFor(()=>target.last.events.some(e=>e[0]===4))
 assert.equal(target.last.g.length,0)
 assert(target.last.p.find(p=>p.id===attacker.id).grenade>0)
-attacker.send('[0,-1,-1,0,1]')
+hold(attacker,'[0,-1,-1,0,1]')
 let count=0
 attacker.on('message',msg=>{count+=JSON.parse(msg).events.filter(e=>e[0]===0&&e[3]===attacker.id).length})
 await new Promise(resolve=>setTimeout(resolve,2600))

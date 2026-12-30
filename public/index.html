@@ -1,7 +1,7 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Driftbell • Sky arena</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><title>Driftbell • Sky arena</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#10132c;color:#f6f5ff;font:16px system-ui;overflow:hidden;touch-action:none;user-select:none}
-body>canvas{width:100vw;height:100dvh;display:block;cursor:crosshair}
+#stage>canvas{width:100%;height:100%;display:block;cursor:crosshair}
 aside{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;touch-action:pan-y;background:linear-gradient(90deg,#0e102bf2,#13153394 60%,#15113448)}
 section{width:min(92vw,920px);padding:26px 0;text-align:center}
 h1{font:italic 1000 clamp(45px,9vh,90px)/1 system-ui;letter-spacing:-.065em;margin:6px 0 22px;text-shadow:0 6px #56319c,0 10px 30px #1a103a}
@@ -49,8 +49,34 @@ button,a,.primary,#bar>*{border:2px solid #27251e;background:#405640;color:#fff8
 #map{font:bold 14px system-ui;background:#fff8df;border:2px solid #27251e;border-radius:6px;padding:5px;color:#27251e}
 #grenade{touch-action:none}
 @media(max-width:550px){#lobby nav{gap:4px;flex-wrap:wrap}#lobby nav>*{font-size:12px;padding:6px}}
+
+html,body{position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage{position:fixed;transform-origin:0 0;overflow:hidden;isolation:isolate}
+#stage canvas,#grenade{touch-action:none}
+#stage aside,#bar,#grenade{position:absolute}
+#safe{position:fixed;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage.compact section{width:96%;padding:4px 10px;margin:auto}
+#stage.compact #pick{display:grid;grid-template-columns:24% 1fr;margin:3px 0 7px}
+#stage.compact #figure{height:calc(var(--unit)*45)}
+#stage.compact #roster{gap:4px}
+#stage.compact #roster canvas{height:calc(var(--unit)*14)}
+#stage.compact #roster button{font-size:11px;padding-bottom:2px}
+#stage.compact #roster i{display:none}
+#stage.compact h1{font-size:calc(var(--unit)*7);margin:1px}
+#stage.compact #tag,#stage.compact #choice{font-size:10px;letter-spacing:1px}
+#stage.compact p{font-size:10px;line-height:1.15;margin:6px 0}
+#stage.compact nav>*{padding:5px 10px;font-size:12px}
+#stage.compact #bar{top:5px;right:5px;gap:3px}
+#stage.compact #bar>*{padding:6px 5px;font-size:10px}
+#stage.compact #grenade{right:25%;bottom:12px;width:56px;height:56px}
+#stage.compact #bar button,#stage.compact #bar a{min-height:32px}
+#stage.compact #lobby nav{flex-wrap:nowrap}
+#stage.compact #bar #zoom{display:none}
+#stage.compact #bar #zoom:not([hidden]){display:block}
+#stage.compact #finish{max-height:65%;overflow:auto}
+#stage.compact #result{font-size:13px}
 </style>
-<canvas width=1200 height=680></canvas>
+<div id=safe></div><main id=stage><canvas tabindex="0" width=1200 height=680></canvas>
 <button id=grenade hidden aria-label="Throw grenade" title="Grenade (G)"><svg width="38" height="42" viewBox="0 0 40 44" fill="none" stroke="#fffbe5" stroke-width="2.5"><g transform="rotate(28 20 22)"><circle cx="28" cy="6" r="4"/><path d="M14 13V6H25V13M14 13H26Q39 24 28 39H12Q1 24 14 13ZM9 21H31M8 30H32M16 14V38M24 14V38"/></g></svg><span id=timer>G</span></button><nav id=bar hidden><button id=zoom>1×</button><button id=sound>Sound on</button><button id=invite>Copy room link</button><a href="/">Exit</a></nav>
 <aside id=panel><section><b id=tag>FREE FOR ALL</b><h1 id=titleText>DRIFTBELL</h1>
 <div id=lobby><div id=choice></div><div id=pick><canvas id=figure width=470 height=660></canvas><div id=roster></div></div>
@@ -58,22 +84,66 @@ button,a,.primary,#bar>*{border:2px solid #27251e;background:#405640;color:#fff8
 <p>8 KOs to win · 90 seconds · Unlimited ammo<br>WASD + mouse or twin sticks · G or drag grenade · Z to zoom</p></div>
 
 <div hidden id=finish><p id=result></p><nav><button id=again class=primary>Rematch</button><a href="/">Leave</a></nav></div>
-</section></aside>
+</section></aside></main>
 <script>
-const cv=document.querySelector('canvas');let c=cv.getContext('2d');const $=id=>document.getElementById(id)
+const cv=document.querySelector('canvas');let c=cv.getContext('2d',{alpha:false});const $=id=>document.getElementById(id)
+const stage=$('stage')
+let screenW=0,screenH=0,rotated=false,originX=0,originY=0
+const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches
+let quality=mobile?1.35:1.6,frameAvg=16,checkTime=0
+function fit(){
+ const vv=window.visualViewport
+ const width=Math.round(vv?.width||window.innerWidth),height=Math.round(vv?.height||window.innerHeight)
+ const turn=mobile&&height>width
+ const inset=getComputedStyle($('safe'))
+ const [l,t,r,b]=['Left','Top','Right','Bottom'].map(k=>parseFloat(inset['padding'+k])||0)
+ const w=width-l-r,h=height-t-b
+ const W=turn?h:w,H=turn?w:h
+ if(screenW&&rotated!==turn)releaseControls()
+ screenW=W;screenH=H;rotated=turn
+ originX=l+(vv?.offsetLeft||0);originY=t+(vv?.offsetTop||0)
+ stage.style.setProperty('--unit',H/100+'px')
+ stage.classList.toggle('compact',H<=540)
+ Object.assign(stage.style,{width:W+'px',height:H+'px',left:originX+'px',top:originY+'px',transform:turn?'translateX('+H+'px) rotate(90deg)':'none'})
+}
+function point(e){
+ const x=e.clientX-originX,y=e.clientY-originY
+ return rotated?{clientX:y,clientY:screenH-x}:{clientX:x,clientY:y}
+}
+addEventListener('resize',fit)
+window.visualViewport?.addEventListener('resize',fit)
+addEventListener('orientationchange',()=>{setTimeout(fit,200);setTimeout(fit,600)})
+fit()
+function releaseControls(){
+ keys.clear();sticks.clear();mouse=null;trigger=false;drag=null;lastInput=''
+ sendInput()
+}
+function key(e){
+ return e.code||({w:'KeyW',s:'KeyS',a:'KeyA',d:'KeyD',g:'KeyG',z:'KeyZ',' ':'Space'}[e.key.toLowerCase()]||e.key)
+}
+function capture(el,e){
+ try{el.setPointerCapture(e.pointerId)}catch{}
+}
+
 const code=new URLSearchParams(location.search).get('room')
 if(code){$("map").hidden=true;$('solo').hidden=true;$('host').textContent='Join room';$('tag').textContent='ROOM / '+code}
 let ws,me,state,platforms=[],physics,stamp=0,link,playing=false
 async function start(solo){
- initAudio();const room=code||Array.from(crypto.getRandomValues(new Uint8Array(5)),v=>v.toString(16).padStart(2,'0')).join('')
+ if($('host').disabled)return
+ $('host').disabled=$('solo').disabled=true
+ try{initAudio()}catch{ac=null;jet=null}
+ const room=code||Array.from(crypto.getRandomValues(new Uint8Array(5)),v=>v.toString(16).padStart(2,'0')).join('')
  link=location.origin+'/?room='+room
  try{
- physics=(await WebAssembly.instantiateStreaming(fetch('/game.wasm'))).instance.exports
+ const response=await fetch('/game.wasm')
+ if(!response.ok)throw Error('Missing WASM')
+ physics=(await WebAssembly.instantiate(await response.arrayBuffer())).instance.exports
  ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/?room='+room+'&map='+$('map').value+'&hero='+chosen+(solo?'&solo':''))
- }catch{$('tag').textContent='Load failed · Reload to retry';return}
+ }catch{$('host').disabled=$('solo').disabled=false;$('tag').textContent='Network error · Tap to retry';return}
  $('lobby').hidden=true;$('titleText').textContent='Connecting'
  ws.onmessage=e=>{
   const m=JSON.parse(e.data)
+  if(m.pong!==undefined){rtt=Math.min(500,performance.now()-m.pong);return}
   if(m.id){me=m.id;arenas=m.arenas;maps=m.maps;return}
   platforms=maps[m.arena]
   for(const id of trails.keys())if(!m.g.some(g=>g.id===id))trails.delete(id)
@@ -83,30 +153,42 @@ async function start(solo){
    path.push([g.x,g.y]);trails.set(g.id,path)
   }
   effects(m);state=m;stamp=performance.now();playing=!m.end
+  if(playing&&!$('panel').hidden){cv.focus({preventScroll:true});lastInput='';fit()}
   $('panel').hidden=playing;$('bar').hidden=!playing;$('invite').hidden=solo
   if(m.end){
    $('finish').hidden=false;$('titleText').textContent=m.end;$('tag').textContent='FINAL SCORES'
    $('result').textContent=[...m.p].sort((a,b)=>b.score-a.score).map(p=>p.name+'   '+p.score).join('\n')
   }
  }
- ws.onclose=e=>{$("grenade").hidden=true;if(jet)jet.gain.setTargetAtTime(0,ac.currentTime,.03);playing=false;$('panel').hidden=false;$('finish').hidden=false;$('again').hidden=true;$('titleText').textContent=e.reason||'Disconnected';$('result').textContent='Reload to reconnect'}
+ ws.onclose=e=>{predicted=null;$("grenade").hidden=true;if(jet)jet.gain.setTargetAtTime(0,ac.currentTime,.03);playing=false;$('panel').hidden=false;$('finish').hidden=false;$('again').hidden=true;$('titleText').textContent=e.reason||'Disconnected';$('result').textContent='Connection closed';const retry=document.createElement('a');retry.href=solo?'/':link;retry.textContent='Reconnect';$('result').after(retry)}
 }
 $('solo').onclick=()=>start(true);$('host').onclick=()=>start(false)
 $('again').onclick=()=>ws.send('again')
 $('invite').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('invite').textContent='Copied!';setTimeout(()=>$('invite').textContent='Copy room link',1500)}catch{prompt('Room link',link)}}
 const keys=new Set(),sticks=new Map()
 let mouse=null,trigger=false
-onkeydown=e=>keys.add(e.code);onkeyup=e=>keys.delete(e.code)
-onblur=()=>{keys.clear();sticks.clear();mouse=null;trigger=false;drag=null;sendInput()}
+addEventListener('keydown',e=>{
+ if(!playing||e.metaKey||e.ctrlKey||e.altKey)return
+ const k=key(e)
+ if(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(k)){
+  e.preventDefault();keys.add(k);if(!e.repeat)sendInput()
+ }
+})
+addEventListener('keyup',e=>{keys.delete(key(e));sendInput()})
+addEventListener('blur',releaseControls)
+document.addEventListener('visibilitychange',()=>{releaseControls();if(!document.hidden){fit();ac?.resume().catch(()=>{})}})
+cv.oncontextmenu=e=>e.preventDefault()
 cv.onpointerdown=e=>{
- cv.setPointerCapture(e.pointerId)
- if(e.pointerType==='mouse'){mouse=e;trigger=true;sendInput()}
- else sticks.set(e.pointerId,{x:e.clientX,y:e.clientY,left:e.clientX<innerWidth/2,dx:0,dy:0})
+ capture(cv,e)
+ cv.focus({preventScroll:true})
+ const pt=point(e)
+ if(e.pointerType==='mouse'){mouse=pt;trigger=true;sendInput()}
+ else sticks.set(e.pointerId,{x:pt.clientX,y:pt.clientY,left:pt.clientX<screenW/2,dx:0,dy:0})
 }
 cv.onpointermove=e=>{
- if(e.pointerType==='mouse')mouse=e
+ const pt=point(e);if(e.pointerType==='mouse')mouse=pt
  const s=sticks.get(e.pointerId)
- if(s){const x=e.clientX-s.x,y=e.clientY-s.y,r=Math.hypot(x,y),d=Math.max(1,r)
+ if(s){const x=pt.clientX-s.x,y=pt.clientY-s.y,r=Math.hypot(x,y),d=Math.max(1,r)
  const v=Math.max(0,Math.min(1,(r-4)/38));s.dx=x/d*v;s.dy=y/d*v}
 }
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{sticks.delete(e.pointerId);if(e.pointerType==='mouse')trigger=false;sendInput()}
@@ -114,7 +196,7 @@ const trails=new Map()
 let zoom=1,lastFrame=0,drag=null,lastInput="",lastSend=0
 $('zoom').onclick=()=>{zoom=zoom===1?1.45:1;$('zoom').textContent=zoom===1?'1×':'1.45×'}
 addEventListener('keydown',e=>{if(e.code==='KeyZ'&&!e.repeat&&playing)$('zoom').click()})
-function view(){return Math.max(innerWidth/1840,innerHeight/1050,Math.min(innerWidth/665,innerHeight/466)*zoom)}
+function view(){return Math.max(screenW/1840,screenH/1050,Math.min(screenW/665,screenH/466)*zoom)}
 function aim(p,dt){
  for(const stick of sticks.values())if(!stick.left){
   const d=Math.hypot(stick.dx,stick.dy)
@@ -122,8 +204,8 @@ function aim(p,dt){
   return [p.ax,p.ay,false]
  }
  if(mouse){
-  const x=(mouse.clientX-innerWidth/2)/view()+camX-physics.advance(p.x,p.vx,dt)
-  const y=(mouse.clientY-innerHeight/2)/view()+camY-physics.advance(p.y,p.vy,dt)
+  const x=(mouse.clientX-screenW/2)/view()+camX-physics.advance(p.x,p.vx,dt)
+  const y=(mouse.clientY-screenH/2)/view()+camY-physics.advance(p.y,p.vy,dt)
   const d=Math.hypot(x,y)
   if(d>3)return [x/d,y/d,trigger]
  }
@@ -135,15 +217,19 @@ function sendInput(){
  let x=down('D','Right')-down('A','Left'),y=down('S','Down')-down('W','Up')
  const p=state.p.find(q=>q.id===me)
  if(!p)return
- const [ax,ay,shoot]=aim(p,Math.min(.05,(performance.now()-stamp)/1000))
+ const [ax,ay,shoot]=predicted?aim({...p,x:predicted.x,y:predicted.y},0):aim(p,Math.min(.05,(performance.now()-stamp)/1000))
  for(const s of sticks.values())if(s.left){x=s.dx;y=s.dy}
+ if(keys.has('Space'))y=-1
+ localX=x;localY=y
  const payload=JSON.stringify([x,y,ax,ay,+shoot].map(v=>Math.round(v*10000)/10000))
  const now=performance.now()
  if(ws.bufferedAmount<2048&&(payload!==lastInput||now-lastSend>250)){
   ws.send(payload);lastInput=payload;lastSend=now
  }
 }
-setInterval(sendInput,16)
+let rtt=0,localX=0,localY=0
+setInterval(sendInput,20)
+setInterval(()=>{if(playing&&ws?.readyState===1)ws.send(JSON.stringify({type:'ping',at:performance.now()}))},2000)
 function guide(x,y,ax,ay){
  // Slab intersection with the same solid rectangles as the server.
  let end=257
@@ -154,11 +240,11 @@ function guide(x,y,ax,ay){
   if(near>=0&&near<=Math.min(Math.max(a,b),Math.max(u,v)))end=Math.min(end,near)
  }
  c.save();c.translate(x,y);c.rotate(Math.atan2(ay,ax))
- c.shadowColor='#182b38';c.shadowBlur=2
+ if(!mobile){c.shadowColor='#182b38';c.shadowBlur=2}
  for(let i=111;i+8<end;i+=25)line(i,0,i+9,0,'#ffffffe0',2.2)
  c.restore()
 }
-function rect(x,y,w,h,col,r=0){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function rect(x,y,w,h,col,r=0){c.fillStyle=col;c.beginPath();if(r&&c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);c.fill()}
 function dot(x,y,r,col){rect(x-r,y-r,r*2,r*2,col,r)}
 function label(t,x,y,size,col='#fff7dc'){c.fillStyle=col;c.font='bold '+size+'px system-ui';c.textAlign='center';c.fillText(t,x,y)}
 
@@ -177,7 +263,7 @@ function initAudio(){
 }
 $('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'Sound off':'Sound on';if(ac)master.gain.value=muted?0:.55}
 function fx(f,tail,len,level,rough=false,delay=0){
- if(!ac)return
+ if(!ac||muted||level<.012||document.hidden)return
  const t=ac.currentTime+delay,g=ac.createGain()
  let src,frequency
  if(rough){
@@ -195,7 +281,7 @@ function effects(m){
  const old=state?.p.find(p=>p.id===me)
  if(old?.dead&&!self.dead){fx(290,850,.34,.26);camX=self.x;camY=self.y}
  for(const [kind,x,y,id,victim] of m.events){
-  const v=Math.max(0,1-Math.hypot(x-self.x,y-self.y)/800)
+  const v=Math.max(0,1-Math.hypot(x-self.x,y-self.y)/800);if(!v&&kind!==3)continue
   if(kind===5){fx(3200,610,.12,.4*v,true);continue}
   if(kind===4){
    bursts.push({x,y,start:performance.now()})
@@ -448,8 +534,8 @@ function skyline(W,H,t){
 function rocks(index){
  if(landIndex===index)return
  landIndex=index
- const prev=c;land=document.createElement('canvas');land.width=3680;land.height=2240
- c=land.getContext('2d');c.scale(2,2);c.lineJoin='round'
+ const prev=c;if(land){land.width=land.height=0}land=document.createElement('canvas');const res=mobile?1:1.5;land.width=1840*res;land.height=1120*res
+ c=land.getContext('2d');c.scale(res,res);c.lineJoin='round'
  let seed=42
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  // Recessed cave walls, behind the navigable tunnels.
@@ -502,7 +588,10 @@ function rocks(index){
 }
 function canyonView(){
  if(!state)return
- rocks(state.arena);c.drawImage(land,0,0,1840,1120)
+ rocks(state.arena)
+ const z=view(),left=Math.max(0,camX-screenW/z/2-14),top=Math.max(0,camY-screenH/z/2-14)
+ const w=Math.min(1840-left,screenW/z+28),h=Math.min(1120-top,screenH/z+28),res=land.width/1840
+ c.drawImage(land,left*res,top*res,w*res,h*res,left,top,w,h)
 }
 function throwGrenade(){
  if(!playing||ws.readyState!==1)return
@@ -510,11 +599,11 @@ function throwGrenade(){
 }
 const grenade=$('grenade')
 grenade.onpointerdown=e=>{
- grenade.setPointerCapture(e.pointerId)
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}
+ capture(grenade,e);const pt=point(e)
+ drag={id:e.pointerId,x:pt.clientX,y:pt.clientY,dx:0,dy:0}
 }
 grenade.onpointermove=e=>{
- if(drag?.id===e.pointerId){drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y}
+ if(drag?.id===e.pointerId){const pt=point(e);drag.dx=pt.clientX-drag.x;drag.dy=pt.clientY-drag.y}
 }
 function lob(){
  if(!drag)return
@@ -532,9 +621,9 @@ grenade.onclick=e=>{if(e.detail===0)throwGrenade()}
 addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat)throwGrenade()})
 function bombs(t,self){
  const button=$('grenade')
- button.hidden=!playing
- button.disabled=!!(self.dead||self.grenade||state.p.length<2)
- $('timer').textContent=self.grenade?Math.ceil(self.grenade/60)+'s':'G'
+ if(button.hidden===playing)button.hidden=!playing
+ const disabled=!!(self.dead||self.grenade);if(button.disabled!==disabled)button.disabled=disabled
+ const timer=self.grenade?Math.ceil(self.grenade/60)+'s':'G';if($('timer').textContent!==timer)$('timer').textContent=timer
  const a=lob()
  if(a&&!self.dead){
   const vx=physics.launch(a.x,self.vx,a.power),vy=physics.launch(a.y,self.vy,a.power)-22
@@ -590,13 +679,39 @@ function hud(self,W,H,t){
  label('∞ RIFLE',85,56,12)
  label(self.dead?'KO':self.hp===100?'READY':self.healDelay?'+'+Math.ceil(self.healDelay/60)+'s':'HEALING',152,56,11,'#f5ca61')
  c.restore()
- c.save();c.translate(W/2,10);const k=Math.min(1,W/670);c.scale(k,k)
+ c.save();c.translate(W/2,10);const k=Math.min(1,W/800);c.scale(k,k)
  poly([[-92,0],[92,0],[76,44],[-76,44]],'#26281ff2')
  const sec=Math.ceil(state.time/60)
- label(state.p.length===1?'Invite friends':Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'   /   '+self.score+' KO',0,28,18)
+ label(state.p.length===1?'Warm-up · 1/10':Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'   /   '+self.score+' KO',0,28,18)
  rect(-66,41,132*state.time/5400,3,'#dca04b');c.restore()
 }
 
+// Integrate the local pilot between authoritative updates. Discard large
+// corrections immediately on spawn and never use predicted positions for hits.
+let predicted=null
+function localPilot(p,t,dt){
+ if(!p||p.dead||!playing){predicted=null;return p}
+ const x=p.x+p.vx*dt,y=p.y+p.vy*dt
+ if(!predicted||Math.hypot(predicted.x-x,predicted.y-y)>65||t-predicted.t>180){
+  predicted={x,y,vx:p.vx,vy:p.vy,t}
+ }
+ const q=predicted,step=Math.max(0,Math.min((t-q.t)/1000,.042))
+ q.t=t
+ const jet=localY<-.14||(!p.grounded&&Math.abs(localX)>.45&&localY<.36)
+ const scale=Math.max(1,Math.hypot(localX,localY))
+ const pull=1-Math.exp(-step*20)
+ q.vx=physics.flight(q.vx,localX/scale,0,+jet,step)
+ q.vy=physics.flight(q.vy,localY/scale,1,+jet,step)
+ const ahead=Math.min(.065,rtt/2000)
+ q.x+=(x-q.x)*pull+q.vx*step+(q.vx* Math.min(.04,ahead)-p.vx*step)*pull
+ q.y+=(y-q.y)*pull+q.vy*step+(q.vy* Math.min(.04,ahead)-p.vy*step)*pull
+ const dx=q.x-x,dy=q.y-y
+ q.x=x+Math.max(-16,Math.min(16,dx));q.y=y+Math.max(-16,Math.min(16,dy))
+ if(q.x<14||q.x>1826||q.y<22||q.y>966||platforms.some(([l,b,w,h])=>q.x+13>l&&q.x-13<l+w&&q.y+23>b&&q.y-21<b+h)){
+  q.x=p.x;q.y=p.y;q.vx=p.vx;q.vy=p.vy
+ }
+ return {...p,x:q.x,y:q.y,jet}
+}
 function pilot(p,t,dt){
  const mine=p.id===me,color=crew[p.hero][1]
  const x=physics.advance(p.x,p.vx,dt),y=physics.advance(p.y,p.vy,dt)
@@ -628,10 +743,19 @@ function pilot(p,t,dt){
  c.restore()
 }
 function draw(t){
- const z=view(),dpr=Math.min(devicePixelRatio,2),W=innerWidth,H=innerHeight
+ const W=screenW,H=screenH,z=view()
+ if(document.hidden){requestAnimationFrame(draw);return}
+ if(playing&&lastFrame&&t-lastFrame<100){
+  frameAvg=.94*frameAvg+.06*Math.min(60,t-lastFrame)
+  if(t-checkTime>2200){
+   if(frameAvg>21&&quality>1)quality=Math.max(1,quality-.2)
+   checkTime=t
+  }
+ }
+ const dpr=Math.min(devicePixelRatio,quality,Math.sqrt(1900000/(W*H)))
  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  c.setTransform(dpr,0,0,dpr,0,0)
- const self=state?.p.find(q=>q.id===me),dt=Math.min(.045,Math.max(0,(t-stamp)/1000))
+ const dt=Math.min(.06,Math.max(0,(t-stamp)/1000)),self=localPilot(state?.p.find(q=>q.id===me),t,dt)
  if(self){
   const ease=1-Math.exp(-Math.min(80,t-lastFrame)*.012)
   lastFrame=t
@@ -654,7 +778,7 @@ function draw(t){
   line(u,v,x,y,glow,2.8)
  }
  }
- for(const p of state.p)if(!p.dead)pilot(p,t,dt)
+ for(const p of state.p)if(!p.dead&&Math.abs(p.x-camX)<W/z/2+80&&Math.abs(p.y-camY)<H/z/2+80)pilot(p.id===me?self:p,t,p.id===me?0:dt)
  for(let i=bits.length-1;i>=0;i--){
   const b=bits[i],age=Math.max(0,t-b.t)/b.life
   if(age>=1){bits.splice(i,1);continue}
@@ -671,7 +795,7 @@ function draw(t){
  hud(self,W,H,t)
  if(t<until||self.dead){rect(W/2-112,78,224,30,ink,8);label(self.dead?'Respawn in '+Math.ceil(self.dead/60):feed,W/2,99,14)}
  }
- if(playing&&navigator.maxTouchPoints)for(const left of [true,false]){
+ if(playing&&(mobile||sticks.size))for(const left of [true,false]){
  const s=[...sticks.values()].find(a=>a.left===left)||{x:left?82:W-82,y:H-78,dx:0,dy:0}
  dot(s.x,s.y,54,'#302f2466');c.strokeStyle='#fffbe5bb';c.lineWidth=3;c.stroke();dot(s.x+s.dx*42,s.y+s.dy*42,22,'#fffbee77');label(left?'FLY':'FIRE',s.x,s.y+5,12)
  }

@@ -123,6 +123,7 @@ function step(r){
  if(r.end)return
  r.tick++
  for(const p of r.p){
+  if(r.activity.has(p.id)&&performance.now()-r.activity.get(p.id)>950)r.inputs.delete(p.id)
   if(p.dead){if(!--p.dead)spawn(p);continue}
   let [mx,my,ax,ay,fire=1]=r.inputs.get(p.id)||[0,0,0,0]
   if(p.bot){
@@ -194,6 +195,7 @@ function step(r){
   }
   return --b.life&&b.x>0&&b.x<1840&&b.y>0&&b.y<990
  })
+ if(r.p.length<2)return
  const best=Math.max(...r.p.map(p=>p.score))
  if(!--r.time||best>=8){
   const top=r.p.filter(p=>p.score===best)
@@ -207,7 +209,7 @@ sockets.on('connection',(s,req)=>{
  if(!/^[a-z0-9]{6,16}$/.test(code||''))return s.close(1008,'Invalid room')
  if(!rooms.has(code)&&rooms.size>=32)return s.close(1013,'Server busy')
  if(!rooms.has(code)){
-  const r={seq:0,p:[],clients:new Map(),inputs:new Map()}
+  const r={seq:0,p:[],clients:new Map(),inputs:new Map(),activity:new Map()}
   r.arena=clamp(Number.parseInt(url.searchParams.get('map'),10)||0,0,arenas.length-1)-1;reset(r);rooms.set(code,r)
  }
  const r=rooms.get(code)
@@ -223,20 +225,21 @@ sockets.on('connection',(s,req)=>{
  s.on('message',data=>{
   if(performance.now()-windowStart>=1000){windowStart=performance.now();messages=0}
   if(++messages>180)return s.close(1008,'Too many inputs')
-  if(data.toString()==='throw'&&!p.dead&&!r.end&&r.p.length>1){p.throwing={power:1};return}
+  if(data.toString()==='throw'&&!p.dead&&!r.end){p.throwing={power:1};return}
   if(data.toString()==='again'&&r.end){reset(r);return}
   try{
    const a=JSON.parse(data)
-   if(a?.type==='lob'&&!p.dead&&!r.end&&r.p.length>1&&[a.x,a.y,a.power].every(Number.isFinite)){
+   if(a?.type==='ping'&&Number.isFinite(a.at)){s.send(JSON.stringify({pong:a.at}));return}
+   if(a?.type==='lob'&&!p.dead&&!r.end&&[a.x,a.y,a.power].every(Number.isFinite)){
     const n=Math.hypot(a.x,a.y)
     if(n>.01)p.throwing={x:a.x/n,y:a.y/n,power:clamp(a.power,0,1)}
     return
    }
-   if(Array.isArray(a)&&(a.length===4||a.length===5)&&a.every(Number.isFinite))r.inputs.set(p.id,a.map(v=>clamp(v,-1,1)))
+   if(Array.isArray(a)&&(a.length===4||a.length===5)&&a.every(Number.isFinite)){r.inputs.set(p.id,a.map(v=>clamp(v,-1,1)));r.activity.set(p.id,performance.now())}
   }catch{}
  })
  s.on('close',()=>{
-  r.clients.delete(s);r.inputs.delete(p.id);r.p=r.p.filter(q=>q!==p)
+  r.clients.delete(s);r.inputs.delete(p.id);r.activity.delete(p.id);r.p=r.p.filter(q=>q!==p)
   if(!r.clients.size)rooms.delete(code)
  })
 })
@@ -256,13 +259,13 @@ setInterval(()=>{
  lag-=1000/60
  tick++
  for(const r of rooms.values()){
-  if(r.p.length>1)step(r)
+  step(r)
   if(tick%3===0){
 
-   const msg=JSON.stringify({events:r.events.splice(0),arena:r.arena,g:r.g,p:r.p,b:r.b,time:r.time,end:r.end})
-   for(const s of r.clients.keys())if(s.readyState===1&&s.bufferedAmount<65536)s.send(msg)
+   const msg=JSON.stringify({events:r.events.splice(0),arena:r.arena,g:r.g,p:r.p,b:r.b,time:r.time,end:r.end,tick:r.tick},(_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1000)/1000:v)
+   for(const s of r.clients.keys())if(s.readyState===1&&s.bufferedAmount<8192)s.send(msg)
   }
  }
  }
 },8)
-server.listen(process.env.PORT||3056,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))
+server.listen(process.env.PORT||3057,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))
