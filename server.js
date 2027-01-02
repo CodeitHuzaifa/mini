@@ -1,6 +1,7 @@
 const http=require('node:http'), fs=require('node:fs'), {WebSocketServer}=require('ws')
-const files={'/':['index.html','text/html; charset=utf-8'],'/game.wasm':['game.wasm','application/wasm']}
+const files={'/match.js':['match.js','text/javascript'],'/match.css':['match.css','text/css'],'/hq.css':['hq.css','text/css'],'/vista.js':['vista.js','text/javascript'],'/light.js':['light.js','text/javascript'],'/':['index.html','text/html; charset=utf-8'],'/game.wasm':['game.wasm','application/wasm']}
 for(const id of ['babadul','topenaldo','vasmool','boroi','gojor'])files['/'+id+'.jpg']=[id+'.jpg','image/jpeg']
+for(const name of ['sand','vault','pass'])files['/'+name+'.png']=[name+'.png','image/png']
 const server=http.createServer((req,res)=>{
  const file=Object.hasOwn(files,req.url.split('?')[0])&&files[req.url.split('?')[0]]
  if(!file)return res.writeHead(404).end()
@@ -108,15 +109,15 @@ function spawn(p){
 }
 function reset(r){
  r.arena=((r.arena??-1)+1)%arenas.length;r.map=maps[r.arena];r.g=[]
- r.events=[];r.b=[];r.time=5400;r.end='';r.tick=0
- for(const p of r.p){spawn(p);p.score=0}
+ r.events=[];r.b=[];r.inputs.clear();r.final=null;r.time=r.duration*60;r.end='';r.tick=0
+ for(const p of r.p){p.deaths=0;spawn(p);p.score=0}
 }
 function player(r,hero,bot=false){
  const name=names[hero]
  let suffix=1,slot=0
  while(r.p.some(p=>p.name===(suffix===1?name:name+' #'+suffix)))suffix++
  while(r.p.some(p=>p.slot===slot))slot++
- const p={id:++r.seq,slot,hero,name:suffix===1?name:name+' #'+suffix,bot,score:0}
+ const p={id:++r.seq,slot,hero,name:suffix===1?name:name+' #'+suffix,bot,score:0,deaths:0}
  spawn(p);r.p.push(p);return p
 }
 function step(r){
@@ -142,7 +143,7 @@ function step(r){
   if(p.throwing){
    const launch=p.throwing;p.throwing=false
    if(!p.grenade){
-    p.grenade=240;p.safe=0
+    p.grenade=210;p.safe=0
     r.g.push({id:p.id,x:p.x,y:p.y,vx:w.launch(launch.x??p.ax,p.vx,launch.power),vy:w.launch(launch.y??p.ay,p.vy,launch.power)-22,fuse:78})
     r.events.push([5,p.x,p.y,p.id])
    }
@@ -197,7 +198,8 @@ function step(r){
  })
  if(r.p.length<2)return
  const best=Math.max(...r.p.map(p=>p.score))
- if(!--r.time||best>=8){
+ if(!--r.time||(r.duration===90&&best>=8)){
+  r.final=r.p.map(({id,name,hero,bot,score,deaths})=>({id,name,hero,bot,score,deaths}))
   const top=r.p.filter(p=>p.score===best)
   r.end=top.length===1?top[0].name+' wins':'Draw'
  }
@@ -209,7 +211,8 @@ sockets.on('connection',(s,req)=>{
  if(!/^[a-z0-9]{6,16}$/.test(code||''))return s.close(1008,'Invalid room')
  if(!rooms.has(code)&&rooms.size>=32)return s.close(1013,'Server busy')
  if(!rooms.has(code)){
-  const r={seq:0,p:[],clients:new Map(),inputs:new Map(),activity:new Map()}
+  const seconds=Number(url.searchParams.get("duration"))
+  const r={duration:[300,600].includes(seconds)?seconds:90,seq:0,p:[],clients:new Map(),inputs:new Map(),activity:new Map()}
   r.arena=clamp(Number.parseInt(url.searchParams.get('map'),10)||0,0,arenas.length-1)-1;reset(r);rooms.set(code,r)
  }
  const r=rooms.get(code)
@@ -218,7 +221,7 @@ sockets.on('connection',(s,req)=>{
  const p=player(r,/^[0-7]$/.test(pick||'')?Number(pick):r.clients.size%8)
  r.clients.set(s,p)
  if(r.clients.size===1&&url.searchParams.has('solo'))for(const i of [1,3,6])player(r,(p.hero+i)%8,true)
- if(r.clients.size===2){r.p=r.p.filter(q=>!q.bot);r.arena--;reset(r)}
+ if(r.clients.size===2&&!r.end){r.p=r.p.filter(q=>!q.bot);r.arena--;reset(r)}
  s.send(JSON.stringify({id:p.id,arenas,maps}))
  s.on('error',()=>s.terminate())
  let windowStart=performance.now(),messages=0
@@ -262,10 +265,12 @@ setInterval(()=>{
   step(r)
   if(tick%3===0){
 
-   const msg=JSON.stringify({events:r.events.splice(0),arena:r.arena,g:r.g,p:r.p,b:r.b,time:r.time,end:r.end,tick:r.tick},(_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1000)/1000:v)
+   const msg=JSON.stringify({events:r.events.splice(0),arena:r.arena,g:r.g,p:r.p,b:r.b,time:r.time,duration:r.duration,final:r.final,end:r.end,tick:r.tick},(_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1000)/1000:v)
    for(const s of r.clients.keys())if(s.readyState===1&&s.bufferedAmount<8192)s.send(msg)
   }
  }
  }
 },8)
-server.listen(process.env.PORT||3057,process.env.HOST||'127.0.0.1',()=>console.log('Driftbell listening',server.address().port))
+server.listen(process.env.PORT||3061,process.env.HOST||'127.0.0.1',()=>console.log('Mini Kollan Somiti listening',server.address().port))
+
+

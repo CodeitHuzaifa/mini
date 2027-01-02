@@ -1,46 +1,38 @@
-# Driftbell
+# Mini Kollan Somiti HQ
 
-Pilot a jetpack through Sand Run, The Vault or Crooked Pass. Knock out rival pilots with four hits. First to eight knockouts wins, or the highest score after 90 seconds. Ties count as draws. Respawn takes two seconds. Firing cancels the brief spawn shield.
+[Play Mini Kollan Somiti](https://driftbell-arena.onrender.com/)
 
-## Play locally
+Choose Solo vs bots or Create room. Share the room link with friends so they can pick a fighter and join.
 
-Use Node.js 22 or 24. On Windows double-click play.cmd, or run these commands from the game folder.
+The local version runs on http://127.0.0.1:3061/. Use play.cmd to start it again after a restart, or run npm start with Node.js 22 or 24. The launcher can install the locked ws dependency if missing. The local server runs on this computer only. For local multiplayer, create a room and open its invite in another tab or browser on this computer.
 
-    npm ci
-    npm start
+Choose a fighter, a graphics preset, and Sand Run, The Vault, or Crooked Pass. Select Solo vs bots for an immediate match. The host can practice before a second player joins.
 
-Open http://127.0.0.1:3057/ and choose **Solo vs bots** for three computer rivals. **Create room** starts a warm-up where you can move, fire and throw grenades. Copy the link into another tab and join to begin. Rooms allow ten pilots total. Choose one of eight fixed characters. Repeated choices get numbered labels and keep the same design. Anyone in the room can start a rematch after the round ends. The host selects the first map. Rematches cycle through all three maps.
+- Auto starts with shaders on supported devices and lowers the background resolution when sustained performance drops. It can fall back to 2D.
+- Ultra increases the lighting resolution and holds it fixed. Try this first on a desktop with hardware acceleration.
+- Lite keeps the painted environments, particles, and terrain without the WebGL pass.
 
-- Keyboard and mouse · Fly with WASD or arrows. Move the mouse to aim the dashed guide. Hold the primary button to fire.
-- Phone · The playfield uses landscape coordinates even with portrait lock. Hold the phone sideways. Drag on the left to fly. Move the right stick slightly to aim, then push farther to fire.
-- Use the canyon walls for cover. Jet thrust is unlimited. After five seconds without damage you recover 20 HP per second. Rifles fire continuously with infinite ammunition. Press G or tap the grenade button to throw along your aim. Grenades bounce, explode after 1.3 seconds, and recharge every four seconds. Drag the grenade button in the desired direction and release to throw with variable power. Solid cover blocks the blast. Press Z or tap the zoom control to switch magnification.
+During play, use the graphics button near Zoom to change modes. The bottom counter shows frames per second and GL or 2D. It measures local rendering, not network delay.
 
-Loopback links only work on the host computer. For trusted Wi-Fi play, set the HOST environment variable to 0.0.0.0 before npm start and open the host computer's LAN address on port 3057 instead of loopback. This exposes the game on network interfaces. Room links are invitations anyone with the link can use.
+## Controls
 
-## Optional Render test deployment
+Move with WASD or the arrows. Aim with the mouse, hold to fire, and press G to throw. Z toggles zoom. Touch uses the left stick to fly and the right to aim and fire. Drag the grenade icon to vary the throw.
 
-In the [Render dashboard](https://dashboard.render.com/) choose New → Web Service and connect the GitHub repository. Pick branch game/driftbell, Node runtime, build command npm ci and start command npm start. Set HOST to 0.0.0.0 and leave PORT to Render. Choose Free and check usage limits before deploying. Share links created from the resulting HTTPS address.
+## Implementation and verification
 
-Use a single instance. A restart or free-service spin-down clears rooms. There are no accounts, persistence, automatic reconnect or abuse controls. See [web services](https://render.com/docs/web-services) and [free plan limits](https://render.com/docs/free).
+The original compiled Blood physics module and its source are included. No compiler is required to play. public/light.js contains the WebGL 2 shaders and procedural terrain painter. public/vista.js manages lighting, camera parallax, quality and the Canvas fallback. All visual assets are local.
 
-## Development
+Run npm test for gameplay checks. Browser checks require playwright-core and Chrome, with WebKit for mobile-test.cjs. Run node mobile-test.cjs for simulated phone joins and rotation. Run node checks/perf.cjs for a desktop preset comparison and forced fallback checks. Run node checks/auto.cjs for a simulated mobile sample.
 
-The checked-in public/game.wasm is compiled from core/lib.blood with Blood 0.0.28. Node runs its velocity, position, hit and damage functions in the authoritative simulation. The browser uses its position function to extrapolate between network updates. JavaScript handles rendering, input, bots, platforms, networking and round rules.
 
-Run npm test for a live WebSocket test on a temporary port. To rebuild the WASM, install [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.28), Clang with wasm32 support and wasm-ld, then run build.ps1 in PowerShell. It can also use the local sibling Ion Post toolchain when present. The normal game server needs no compiler.
+## Match options
 
-    cd core
-    blood test --engine vm
-    blood build driftbell --target wasm32-unknown-unknown --emit cdylib -o ../public/game.wasm
+Choose a 90-second sprint (first to eight KOs), or five or ten minutes with no score cap. Most KOs wins. Equal scores share a rank. Players joining a room use its host's time setting. Rematch keeps that duration and rotates the arena.
 
-## Local physics build
+Open Controls in the lobby or the gear in a match. Drag Move, Fire, and Grenade to place them. Adjust each size and visibility, then save. Settings stay in this browser when local storage is available. Zero visibility leaves touch active. Reset and Save restores the default positions. Editing does not pause the match.
 
-This branch uses Blood 0.0.28 compiled to WASM. The server runs flight, projectile launch, grenade acceleration and rebound, blast falloff, shot velocity and damage through the module. The browser uses the same module for grenade previews and between-frame position estimates. The simulation advances at 60 ticks per second and sends 20 world updates per second.
+Tap Scores during play or hold Tab on a keyboard. The final standings include KOs, deaths and K/D. Grenades recharge every 3.5 seconds. The fuse is 1.3 seconds.
 
-The supplied recording was sampled across its 10:14 duration. The sloping sand corridors near 1:51 and 2:46 informed Sand Run. The stepped center and suspended block around 3:47 and 3:59 informed The Vault. The layouts connect observed features with original passages. The horizontal jet run around 4:23–4:25 informed the pilot lean and speed. The rifle burst near 4:24.81–4:25.04 shows flashes about 0.12 seconds apart. The rifle fires once per seven simulation ticks. The throw near 5:31.65–5:32.22 informed a shallow gravity arc and short trail. The blast type, fuse and rebound are gameplay estimates. The footage includes reloads and limited fuel. This build keeps unlimited ammo and flight.
+Run node checks/match.cjs with the same browser dependencies as mobile-test.cjs for saved control positions, Chrome and WebKit room play, accelerated timer checks, ties and rematches.
 
-## Browser regression checks
 
-Run the local server, install playwright-core for testing and install Chrome plus the Playwright WebKit browser. Run node mobile-test.cjs from the project directory. It copies the room URL in Chrome, joins it six times from simulated phones, checks PC input, grenades, character movement, Chrome multi-touch and viewport rotation. WebKit on desktop is a compatibility test and does not measure real iPhone performance.
-
-Local loopback invitations work only on one computer. On separate devices, use a public HTTPS deployment or the same reachable LAN host on both devices.

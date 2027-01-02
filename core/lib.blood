@@ -45,7 +45,7 @@ pub fn flight(speed: f64, axis: f64, vertical: i32, thrust: i32, dt: f64) -> f64
 
 @export("launch")
 pub fn launch(axis: f64, carrier: f64, power: f64) -> f64 {
-    axis * (205.0 + 175.0 * power) + carrier * 0.28
+    axis * (235.0 + 200.0 * power) + carrier * 0.28
 }
 
 @export("fall")
@@ -79,7 +79,7 @@ pub fn blast(distance: f64) -> i32 {
 test "projectiles and flight" {
     assert flight(0.0, -1.0, 1, 1, 0.01) < 0.0
     assert flight(0.0, 0.0, 1, 0, 0.01) > 0.0
-    assert launch(1.0, 0.0, 1.0) == 380.0
+    assert launch(1.0, 0.0, 1.0) == 435.0
     assert fall(-201.0, 0.5) == 0.0
     assert rebound(20.0, 1) == 0.0
     assert rebound(200.0, 1) < 0.0

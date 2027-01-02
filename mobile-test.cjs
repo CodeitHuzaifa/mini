@@ -1,6 +1,6 @@
 const {chromium,webkit}=require('playwright-core')
 const assert=require('assert/strict')
-const base=process.argv[2]||'http://127.0.0.1:3057/'
+const base=process.argv[2]||'http://127.0.0.1:3061/'
 ;(async()=>{
  const chrome=await chromium.launch({channel:'chrome'})
  let safari
@@ -55,3 +55,4 @@ const base=process.argv[2]||'http://127.0.0.1:3057/'
  assert.equal(errors.length,0)
  }finally{await chrome.close();await safari?.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
+

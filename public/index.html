@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><title>Driftbell • Sky arena</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Mini Kollan Somiti HQ</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#10132c;color:#f6f5ff;font:16px system-ui;overflow:hidden;touch-action:none;user-select:none}
 #stage>canvas{width:100%;height:100%;display:block;cursor:crosshair}
@@ -75,18 +75,44 @@ html,body{position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:no
 #stage.compact #bar #zoom:not([hidden]){display:block}
 #stage.compact #finish{max-height:65%;overflow:auto}
 #stage.compact #result{font-size:13px}
-</style>
-<div id=safe></div><main id=stage><canvas tabindex="0" width=1200 height=680></canvas>
-<button id=grenade hidden aria-label="Throw grenade" title="Grenade (G)"><svg width="38" height="42" viewBox="0 0 40 44" fill="none" stroke="#fffbe5" stroke-width="2.5"><g transform="rotate(28 20 22)"><circle cx="28" cy="6" r="4"/><path d="M14 13V6H25V13M14 13H26Q39 24 28 39H12Q1 24 14 13ZM9 21H31M8 30H32M16 14V38M24 14V38"/></g></svg><span id=timer>G</span></button><nav id=bar hidden><button id=zoom>1×</button><button id=sound>Sound on</button><button id=invite>Copy room link</button><a href="/">Exit</a></nav>
-<aside id=panel><section><b id=tag>FREE FOR ALL</b><h1 id=titleText>DRIFTBELL</h1>
+</style><link rel="stylesheet" href="/hq.css"><link rel="stylesheet" href="/match.css">
+<div id=safe></div><main id=stage><canvas id=world hidden></canvas><canvas id=actors tabindex="0" width=1200 height=680></canvas>
+<button id=grenade hidden aria-label="Throw grenade" title="Grenade (G)"><svg width="38" height="42" viewBox="0 0 40 44" fill="none" stroke="#fffbe5" stroke-width="2.5"><g transform="rotate(28 20 22)"><circle cx="28" cy="6" r="4"/><path d="M14 13V6H25V13M14 13H26Q39 24 28 39H12Q1 24 14 13ZM9 21H31M8 30H32M16 14V38M24 14V38"/></g></svg><span id=timer>G</span></button><output id=rate></output><nav id=bar hidden><button id=editLive aria-label="Edit touch controls" title="Edit touch controls">⚙</button><button id=gfx title="Graphics quality">Auto</button><button id=zoom>1×</button><button id=sound>Sound on</button><button id=invite>Copy room link</button><a href="/">Exit</a></nav>
+<aside id=panel><section><b id=tag>ONLINE &nbsp; / &nbsp; FREE FOR ALL</b><h1 id=titleText>MINI KOLLAN SOMITI</h1>
 <div id=lobby><div id=choice></div><div id=pick><canvas id=figure width=470 height=660></canvas><div id=roster></div></div>
-<nav><select aria-label="Map" id=map><option value="0">Sand Run</option><option value="1">The Vault</option><option value="2">Crooked Pass</option></select><button class=primary id=solo>Solo vs bots &nbsp; ▶</button><button id=host>Create room</button></nav>
-<p>8 KOs to win · 90 seconds · Unlimited ammo<br>WASD + mouse or twin sticks · G or drag grenade · Z to zoom</p></div>
+<nav><button id=editLobby>Controls</button><select id=preset aria-label="Graphics"><option value="Auto">Auto graphics</option><option value="Ultra">Ultra shaders</option><option value="Lite">Lite graphics</option></select><select aria-label="Map" id=map><option value="0">Sand Run</option><option value="1">The Vault</option><option value="2">Crooked Pass</option></select><select id=duration aria-label="Match length"><option value=90>90s · 8 KOs</option><option value=300>5 minutes</option><option value=600>10 minutes</option></select><button class=primary id=solo>Solo vs bots &nbsp; ▶</button><button id=host>Create room</button></nav>
+<p><span id=rules>First to 8 KOs or highest score at 90 seconds</span> · Unlimited ammo<br>WASD + mouse or twin sticks · G or drag grenade · Z to zoom · Tab for scores</p></div>
 
-<div hidden id=finish><p id=result></p><nav><button id=again class=primary>Rematch</button><a href="/">Leave</a></nav></div>
-</section></aside></main>
-<script>
-const cv=document.querySelector('canvas');let c=cv.getContext('2d',{alpha:false});const $=id=>document.getElementById(id)
+<div hidden id=finish><p id=result></p><nav><a href="/">Leave</a></nav></div>
+</section></aside>
+<button hidden id=scores aria-label="Show leaderboard" title="Leaderboard (Tab)"><svg viewBox="0 0 20 16" fill="currentColor"><path d="M1 6h5v9H1zm7-5h5v14H8zm7 8h4v6h-4z"/></svg> Scores</button>
+<div hidden id=board role=dialog aria-labelledby=winner>
+ <div id=card>
+  <div id=banner>
+   <svg viewBox="0 0 80 80" aria-hidden=true><path fill="none" stroke="#f09747" stroke-width="7" d="M21 17H8Q8 40 30 40M59 17H72Q72 40 50 40M40 45V62M25 65H55"/><path fill="#ffcf68" d="M17 8H63L60 29Q56 48 40 52Q24 48 20 29Z"/><path fill="#a05d2a" d="M40 14L44 23L54 24L46 31L48 40L40 35L32 40L34 31L26 24L36 23Z"/></svg>
+   <div><div id=round></div><div id=winner></div></div>
+   <span id=clock></span>
+  </div>
+  <div id=headings class=row><span>Rank</span><span>Fighter</span><span>KOs</span><span>Deaths</span><span>K/D</span></div>
+  <div id=rows></div>
+  <div id=foot><span id=placing></span><button id=closeBoard>Back to game</button><a hidden href="/" id=leave>Leave</a><button hidden id=again class=primary>Rematch ▶</button></div>
+ </div>
+</div>
+<div hidden id=editor role=dialog aria-label="Customize touch controls">
+ <div id=dock>
+  <div id=tools>
+   <select id=control aria-label="Control"><option value=move>Move</option><option value=fire>Fire</option><option value=bomb>Grenade</option></select>
+   <label>Size <output id=sizeVal></output><input id=size type=range min=65 max=160 step=5></label>
+   <label>Visibility <output id=alphaVal></output><input id=alpha type=range min=0 max=100 step=5></label>
+   <button id=reset>Reset</button><button id=cancel>Cancel</button><button class=primary id=save>Save</button>
+  </div>
+  <div id=hint role=status></div>
+ </div>
+ <div class=handle id=move>MOVE</div><div class=handle id=fire>FIRE</div><div class=handle id=bomb></div>
+</div>
+</main>
+<script src="/light.js"></script><script>
+const cv=document.getElementById('actors');let c=cv.getContext('2d');const $=id=>document.getElementById(id)
 const stage=$('stage')
 let screenW=0,screenH=0,rotated=false,originX=0,originY=0
 const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches
@@ -104,6 +130,9 @@ function fit(){
  originX=l+(vv?.offsetLeft||0);originY=t+(vv?.offsetTop||0)
  stage.style.setProperty('--unit',H/100+'px')
  stage.classList.toggle('compact',H<=540)
+ stage.classList.toggle('narrow',W<915)
+ stage.classList.toggle('small',W<655)
+ window.refreshLayout?.()
  Object.assign(stage.style,{width:W+'px',height:H+'px',left:originX+'px',top:originY+'px',transform:turn?'translateX('+H+'px) rotate(90deg)':'none'})
 }
 function point(e){
@@ -126,7 +155,7 @@ function capture(el,e){
 }
 
 const code=new URLSearchParams(location.search).get('room')
-if(code){$("map").hidden=true;$('solo').hidden=true;$('host').textContent='Join room';$('tag').textContent='ROOM / '+code}
+if(code){$("duration").hidden=true;$("rules").textContent="Host sets match length";$("map").hidden=true;$('solo').hidden=true;$('host').textContent='Join room';$('tag').textContent='ROOM / '+code}
 let ws,me,state,platforms=[],physics,stamp=0,link,playing=false
 async function start(solo){
  if($('host').disabled)return
@@ -138,7 +167,7 @@ async function start(solo){
  const response=await fetch('/game.wasm')
  if(!response.ok)throw Error('Missing WASM')
  physics=(await WebAssembly.instantiate(await response.arrayBuffer())).instance.exports
- ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/?room='+room+'&map='+$('map').value+'&hero='+chosen+(solo?'&solo':''))
+ ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/?room='+room+'&map='+$('map').value+'&duration='+$('duration').value+'&hero='+chosen+(solo?'&solo':''))
  }catch{$('host').disabled=$('solo').disabled=false;$('tag').textContent='Network error · Tap to retry';return}
  $('lobby').hidden=true;$('titleText').textContent='Connecting'
  ws.onmessage=e=>{
@@ -153,14 +182,11 @@ async function start(solo){
    path.push([g.x,g.y]);trails.set(g.id,path)
   }
   effects(m);state=m;stamp=performance.now();playing=!m.end
-  if(playing&&!$('panel').hidden){cv.focus({preventScroll:true});lastInput='';fit()}
-  $('panel').hidden=playing;$('bar').hidden=!playing;$('invite').hidden=solo
-  if(m.end){
-   $('finish').hidden=false;$('titleText').textContent=m.end;$('tag').textContent='FINAL SCORES'
-   $('result').textContent=[...m.p].sort((a,b)=>b.score-a.score).map(p=>p.name+'   '+p.score).join('\n')
-  }
+  if(playing&&(!$('panel').hidden||showingFinal)){cv.focus({preventScroll:true});lastInput='';fit()}
+  $('panel').hidden=true;$('bar').hidden=!playing;$('invite').hidden=solo
+  updateBoard()
  }
- ws.onclose=e=>{predicted=null;$("grenade").hidden=true;if(jet)jet.gain.setTargetAtTime(0,ac.currentTime,.03);playing=false;$('panel').hidden=false;$('finish').hidden=false;$('again').hidden=true;$('titleText').textContent=e.reason||'Disconnected';$('result').textContent='Connection closed';const retry=document.createElement('a');retry.href=solo?'/':link;retry.textContent='Reconnect';$('result').after(retry)}
+ ws.onclose=e=>{closeOverlays();predicted=null;$("grenade").hidden=true;if(jet)jet.gain.setTargetAtTime(0,ac.currentTime,.03);playing=false;$('panel').hidden=false;$('finish').hidden=false;$('again').hidden=true;$('titleText').textContent=e.reason||'Disconnected';$('result').textContent='Connection closed';const retry=document.createElement('a');retry.href=solo?'/':link;retry.textContent='Reconnect';$('result').after(retry)}
 }
 $('solo').onclick=()=>start(true);$('host').onclick=()=>start(false)
 $('again').onclick=()=>ws.send('again')
@@ -168,7 +194,7 @@ $('invite').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('i
 const keys=new Set(),sticks=new Map()
 let mouse=null,trigger=false
 addEventListener('keydown',e=>{
- if(!playing||e.metaKey||e.ctrlKey||e.altKey)return
+ if(!playing||editing()||e.metaKey||e.ctrlKey||e.altKey)return
  const k=key(e)
  if(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(k)){
   e.preventDefault();keys.add(k);if(!e.repeat)sendInput()
@@ -183,19 +209,18 @@ cv.onpointerdown=e=>{
  cv.focus({preventScroll:true})
  const pt=point(e)
  if(e.pointerType==='mouse'){mouse=pt;trigger=true;sendInput()}
- else sticks.set(e.pointerId,{x:pt.clientX,y:pt.clientY,left:pt.clientX<screenW/2,dx:0,dy:0})
+ else startStick(e.pointerId,pt)
 }
 cv.onpointermove=e=>{
  const pt=point(e);if(e.pointerType==='mouse')mouse=pt
  const s=sticks.get(e.pointerId)
- if(s){const x=pt.clientX-s.x,y=pt.clientY-s.y,r=Math.hypot(x,y),d=Math.max(1,r)
- const v=Math.max(0,Math.min(1,(r-4)/38));s.dx=x/d*v;s.dy=y/d*v}
+ if(s)moveStick(s,pt)
 }
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{sticks.delete(e.pointerId);if(e.pointerType==='mouse')trigger=false;sendInput()}
 const trails=new Map()
 let zoom=1,lastFrame=0,drag=null,lastInput="",lastSend=0
 $('zoom').onclick=()=>{zoom=zoom===1?1.45:1;$('zoom').textContent=zoom===1?'1×':'1.45×'}
-addEventListener('keydown',e=>{if(e.code==='KeyZ'&&!e.repeat&&playing)$('zoom').click()})
+addEventListener('keydown',e=>{if(!editing()&&e.code==='KeyZ'&&!e.repeat&&playing)$('zoom').click()})
 function view(){return Math.max(screenW/1840,screenH/1050,Math.min(screenW/665,screenH/466)*zoom)}
 function aim(p,dt){
  for(const stick of sticks.values())if(!stick.left){
@@ -297,7 +322,7 @@ function effects(m){
   if(kind===1)fx(3300,580,.09,.24*v,true)
   else{
    if(id===me)fx(940,580,.095,.24)
-   if(victim===me)flash=.45
+   if(victim===me)flash=.28
    if(kind===3){
     fx(1800,70,.68,v,true);fx(105,27,.53,v);shake=8*v
     feed=(player(id)?.name||'Pilot')+'  ▸  '+player(victim)?.name;until=performance.now()+1800
@@ -506,86 +531,7 @@ function selectCrew(i){
 }
 let arenas,maps,land,landIndex=-1
 const bursts=[]
-function skyline(W,H,t){
- if(state&&state.arena<2){
-  rect(0,0,W,H,'#ffedb7')
-  dot(W*.74,H*.24,H*.13,'#fff5d8')
-  for(let j=0;j<3;j++){
-   const pts=[[-5,H]]
-   for(let i=-1;i<W/72+11;i++)pts.push([i*72-camX*(.07+.1*j),H*(.46+j*.15+.10*Math.sin(i*4.1+j))-camY*.08])
-   pts.push([W,H]);poly(pts,['#f6d986','#e6bf6b','#c29b59'][j])
-  }
-  return
- }
- rect(0,0,W,H,'#c5dedd')
- for(let j=0;j<3;j++){
-  const y=H*(.44+j*.12)-camY*(.05+j*.04),step=j?28:130
-  const pts=[[-5,H]]
-  for(let i=-1;i<(W+600)/step;i++){
-   const x=i*step-camX*(.05+j*.1),h=y+Math.sin(i*3.7)*H*.08
-   if(j===0)pts.push([x,h])
-   else{
-    pts.push([x,h+35],[x-8,h+13],[x+5,h+18],[x+8,h-3],[x+17,h+14],[x+34,h+6],[x+22,h+35])
-   }
-  }
-  pts.push([W,H]);poly(pts,['#b0caca','#a0b986','#849d68'][j])
- }
-}
-function rocks(index){
- if(landIndex===index)return
- landIndex=index
- const prev=c;if(land){land.width=land.height=0}land=document.createElement('canvas');const res=mobile?1:1.5;land.width=1840*res;land.height=1120*res
- c=land.getContext('2d');c.scale(res,res);c.lineJoin='round'
- let seed=42
- const rand=()=>((seed=seed*16807%2147483647)/2147483647)
- // Recessed cave walls, behind the navigable tunnels.
- c.fillStyle=index===2?'#554f43':'#74634a';c.fillRect(0,0,1840,1120)
- c.globalCompositeOperation='destination-out'
- for(const [x,y,rx,ry] of index===1?[[920,0,1100,146],[175,555,68,102],[1670,445,53,100],[919,950,90,35]]:index===0?[[900,3,1360,250],[1185,382,64,119],[420,500,57,76],[920,877,74,56],[1750,648,34,70]]:[[920,100,1190,285],[185,396,208,350],[605,398,117,232],[925,410,128,250],[1350,333,200,323],[1697,330,150,329],[492,810,162,148],[1190,780,124,139],[1690,820,125,172]]){
-  const pts=[]
-  for(let i=0;i<46;i++){
-   const a=i*Math.PI/23,f=.94+rand()*.12
-   pts.push([x+Math.cos(a)*rx*f,y+Math.sin(a)*ry*f])
-  }
-  poly(pts,'black')
- }
- c.globalCompositeOperation='source-over'
- function stone(x,y,r){
-  const pts=[]
-  for(let i=0;i<5;i++){const a=i*1.257+rand()*.35;pts.push([x+Math.cos(a)*r,y+Math.sin(a)*r*.83])}
-  poly(pts,index<2?'#d8c7a1':rand()>.5?'#aaa79e':'#88837a',1.6)
- }
- for(const [x,a,b] of arenas[index]){
-  const edge=(arr)=>arr.map((y,i)=>[x+i*40,y])
-  const top=edge(a),bottom=edge(b)
-  if(index===1&&a.every(v=>v===a[0])&&b.every(v=>v===b[0])){
-   const w=40*(a.length-1),h=b[0]-a[0]
-   rect(x,a[0],w,h,'#453721');rect(x+2,a[0]+2,w-4,h-4,'#f3deb1');rect(x+6,a[0]+6,w-12,h-12,'#b5a175')
-   for(let j=10;j<w-20;j+=74)rect(x+j,a[0]-2,12+rand()*30,4,'#e8d190',2)
-   continue
-  }
-  poly([...top,...bottom.slice().reverse()],index===2?'#978d80':'#ad986e',3)
-  for(let i=0;i<a.length-1;i++){
-   const xx=x+i*40
-   for(let j=0;j<4;j++){
-    const f=rand(),yy=a[i]+(a[i+1]-a[i])*f,base=b[i]+(b[i+1]-b[i])*f
-    stone(xx+40*f,base-rand()*14,4+rand()*8)
-    if(j===0)stone(xx+40*f,yy+rand()*(base-yy),3+rand()*5)
-   }
-   if(index<2){stone(xx+10,a[i]+6,5+rand()*4);stone(xx+31,a[i+1]+3,5);continue}
-   if(a[i]>0){
-    const blade=[]
-    for(let j=0;j<8;j++){
-     const f=j/8,y=a[i]+(a[i+1]-a[i])*f
-     blade.push([xx+j*5+(j%2?rand()*11-5:0),y-(j%2?rand()*14:0)])
-    }
-    poly([...blade,top[i+1],[xx+40,a[i+1]+6],[xx+20,(a[i]+a[i+1])/2+9],[xx,a[i]+6]],'#608553',1.5)
-    if(rand()<.22)stone(xx+14,a[i]*.65+a[i+1]*.35-5,8)
-   }
-  }
- }
- c=prev
-}
+</script><script src="/vista.js"></script><script>
 function canyonView(){
  if(!state)return
  rocks(state.arena)
@@ -618,12 +564,12 @@ grenade.onpointerup=e=>{
 }
 grenade.onpointercancel=()=>drag=null
 grenade.onclick=e=>{if(e.detail===0)throwGrenade()}
-addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat)throwGrenade()})
+addEventListener('keydown',e=>{if(!editing()&&e.code==='KeyG'&&!e.repeat)throwGrenade()})
 function bombs(t,self){
  const button=$('grenade')
  if(button.hidden===playing)button.hidden=!playing
  const disabled=!!(self.dead||self.grenade);if(button.disabled!==disabled)button.disabled=disabled
- const timer=self.grenade?Math.ceil(self.grenade/60)+'s':'G';if($('timer').textContent!==timer)$('timer').textContent=timer
+ const timer=self.grenade?(Math.ceil(self.grenade/6)/10).toFixed(1)+'s':'G';if($('timer').textContent!==timer)$('timer').textContent=timer
  const a=lob()
  if(a&&!self.dead){
   const vx=physics.launch(a.x,self.vx,a.power),vy=physics.launch(a.y,self.vy,a.power)-22
@@ -651,15 +597,23 @@ function bombs(t,self){
  for(let i=bursts.length-1;i>=0;i--){
   const {x,y,start}=bursts[i],a=Math.max(0,(t-start)/490)
   if(a>=1){bursts.splice(i,1);continue}
-  c.save();c.globalAlpha=1-a
-  for(let j=0;j<11;j++){
-   const angle=j*2.4,r=16+95*a
-   dot(x+Math.sin(angle)*r,y+Math.cos(angle)*r,22+26*a,'#43382f')
+  c.save()
+  const wave=Math.sqrt(a)
+  c.globalAlpha=1-a
+  c.lineWidth=6*(1-a)+.5;c.strokeStyle='#ffecab'
+  c.beginPath();c.arc(x,y,146*wave,0,Math.PI*2);c.stroke()
+  for(let n=0;n<24;n++){
+   const angle=n*2.399,r=(60+76*(n%7)/6)*wave
+   const u=Math.cos(angle),v=Math.sin(angle)
+   const X=x+u*r,Y=y+v*r+35*a*a
+   dot(X,Y,6+19*a+(n%5),'#403339a1')
+   line(X,Y,X+u*16*(1-a),Y+v*16*(1-a),'#ffe893',2)
   }
-  for(let j=0;j<3;j++){
-   const pts=[]
-   for(let n=0;n<30;n++){const angle=n*Math.PI/15,r=(n%2?68:119)*(1-j*.28)*Math.sin(Math.PI*Math.sqrt(a));pts.push([x+r*Math.cos(angle),y+r*Math.sin(angle)])}
-   poly(pts,['#d64624','#ff982e','#fff2a6'][j],j?0:3)
+  c.globalCompositeOperation='lighter'
+  bloom(x,y,152*(1-a))
+  for(let n=0;n<14;n++){
+   const angle=n*2.399,r=(32+58*(n%7)/6)*wave
+   bloom(x+Math.cos(angle)*r,y+Math.sin(angle)*r-21*a,(49+n%4*8)*(1-a))
   }
   c.restore()
  }
@@ -668,7 +622,7 @@ function bombs(t,self){
 function hud(self,W,H,t){
  const color=crew[self.hero][1]
  c.save();c.translate(9,9);c.scale(Math.min(1,W/540),Math.min(1,W/540))
- rect(0,0,193,69,'#26281ff2',11)
+ rect(0,0,193,69,'#10212de8',11)
  c.save();c.translate(23,36);c.scale(.88,.88);portrait(self.hero);c.restore()
  label(self.name,100,19,13,color);label(self.hp,167,19,13,'#fff')
  for(let j=0;j<10;j++){
@@ -680,10 +634,10 @@ function hud(self,W,H,t){
  label(self.dead?'KO':self.hp===100?'READY':self.healDelay?'+'+Math.ceil(self.healDelay/60)+'s':'HEALING',152,56,11,'#f5ca61')
  c.restore()
  c.save();c.translate(W/2,10);const k=Math.min(1,W/800);c.scale(k,k)
- poly([[-92,0],[92,0],[76,44],[-76,44]],'#26281ff2')
+ poly([[-92,0],[92,0],[76,44],[-76,44]],'#10212de8')
  const sec=Math.ceil(state.time/60)
  label(state.p.length===1?'Warm-up · 1/10':Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'   /   '+self.score+' KO',0,28,18)
- rect(-66,41,132*state.time/5400,3,'#dca04b');c.restore()
+ rect(-66,41,132*state.time/(state.duration*60),3,'#ffb957');c.restore()
 }
 
 // Integrate the local pilot between authoritative updates. Discard large
@@ -721,7 +675,14 @@ function pilot(p,t,dt){
   guide(x,y,ax,ay)
  }
  c.save();c.translate(x,y)
- if(p.safe)dot(0,0,30,'#c6ffff88')
+ if(p.grounded){
+  c.fillStyle='#1d16286b';c.beginPath();c.ellipse(0,24,19,3,0,0,Math.PI*2);c.fill()
+ }
+ if(p.safe){
+  dot(0,0,30,'#c6ffff36')
+  c.strokeStyle='#dcfffb';c.lineWidth=1.5;c.stroke()
+  c.beginPath();c.arc(0,0,32,t*.006,t*.006+1.6);c.stroke()
+ }
  const width=p.name.length*6.5+18;rect(-width/2,-54,width,15,ink,5);label(p.name,0,-43,10,color);if(mine)poly([[-5,-63],[5,-63],[0,-57]],"#fffc82")
  rect(-21,-35,42,4,ink);rect(-21,-35,42*p.hp/100,4,color)
  c.scale(p.ax<0?-1:1,1)
@@ -729,30 +690,44 @@ function pilot(p,t,dt){
  c.rotate(lean)
  const gait=p.jet?6:Math.abs(p.vy)>10?3:Math.sin(t/60)*Math.min(7,Math.abs(p.vx)/40)
  if(p.jet){
- poly([[-15,8],[-11,28+Math.random()*9],[-6,8]],'#ff6b30')
- poly([[-14,9],[-11,22+Math.random()*6],[-8,9]],'#fff28a')
+ const heat=3*Math.sin(t*.041+p.id)+2*Math.cos(t*.079)
+ bloom(-11,19,25+heat)
+ for(let i=0;i<7;i++){
+  const u=(t*.003+i/7)%1
+  dot(-11+Math.sin(i*32+t*.01)*u*7,16+u*43,(1-u)*2.1,'#fff3bdc9')
  }
- rect(-15,-3,9,15,ink,3);rect(-14,-1,5,10,'#f5af4d',2)
+ poly([[-15,8],[-16,17],[-11,37+heat],[-6,18],[-7,8]],'#ff6129')
+ poly([[-15,10],[-11,30+heat],[-7,10]],'#ffd03c')
+ poly([[-14,10],[-11,23+heat],[-8,10]],'#fffde5')
+ }
+ rect(-16,-5,10,17,ink,3);rect(-15,-3,6,11,'#f5af4d',2)
+ rect(-15,0,6,2,'#92442f');rect(-15,9,7,2,'#91c6c8')
  c.save();c.scale(.244,.244);c.translate(-51,-120);suit(p.hero,gait*.058,true);c.restore()
  c.rotate(Math.atan2(p.ay,Math.abs(p.ax))-lean)
  const firing=flames.get(p.id)>t
- if(firing)c.translate(-3,0)
+ if(firing){bloom(48,0,30);c.translate(-3,0)}
  rect(5,-4,30,9,ink,2);rect(12,-3,16,3,'#718391');rect(31,-2,11,5,ink);rect(19,3,6,8,ink)
+ rect(13,-6,9,3,ink);rect(13,-6,6,1,color)
+ rect(34,-1,6,1,'#9daabe');rect(18,7,7,2,'#475266')
+ for(let i=0;i<3;i++)rect(25+i*3,-2,1,3,'#d6e5e3')
  line(-5,3,11,6,ink,8);dot(11,5,4,black);dot(11,5,3,crew[p.hero][2])
  if(firing)poly([[41,0],[49,-7],[47,-2],[65,0],[48,3],[50,8]],'#ffec87')
  c.restore()
 }
+let menuTime=-200
 function draw(t){
+ if(!state&&t-menuTime<90){requestAnimationFrame(draw);return}
+ menuTime=t
  const W=screenW,H=screenH,z=view()
  if(document.hidden){requestAnimationFrame(draw);return}
- if(playing&&lastFrame&&t-lastFrame<100){
+ if(playing&&lastFrame&&t-lastFrame<150){
   frameAvg=.94*frameAvg+.06*Math.min(60,t-lastFrame)
   if(t-checkTime>2200){
    if(frameAvg>21&&quality>1)quality=Math.max(1,quality-.2)
    checkTime=t
   }
  }
- const dpr=Math.min(devicePixelRatio,quality,Math.sqrt(1900000/(W*H)))
+ const dpr=Math.min(devicePixelRatio,mode==='Ultra'?2:quality,Math.sqrt((mode==='Ultra'?3400000:1900000)/(W*H)))
  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  c.setTransform(dpr,0,0,dpr,0,0)
  const dt=Math.min(.06,Math.max(0,(t-stamp)/1000)),self=localPilot(state?.p.find(q=>q.id===me),t,dt)
@@ -763,9 +738,10 @@ function draw(t){
   camY+=(self.y+self.vy*.09+self.ay*H/z*.085-camY)*ease
   camX=Math.max(W/z/2,Math.min(1840-W/z/2,camX));camY=Math.max(H/z/2,Math.min(1050-H/z/2,camY))
  }
- skyline(W,H,t)
- c.save();c.translate(W/2+(Math.random()-.5)*shake,H/2+(Math.random()-.5)*shake);shake*=.8;c.scale(z,z);c.translate(-camX,-camY)
- canyonView()
+ const dx=(Math.random()-.5)*shake,dy=(Math.random()-.5)*shake
+ vista(W,H,z,t,dx,dy);stats(t)
+ c.save();c.translate(W/2+dx,H/2+dy);shake*=.8;c.scale(z,z);c.translate(-camX,-camY)
+ if(!shaderOn)canyonView()
  if(self){
  bombs(t,self)
  for(const b of state.b){
@@ -775,7 +751,7 @@ function draw(t){
   const u=x-b.vx*tail,v=y-b.vy*tail
   const glow=c.createLinearGradient(u,v,x,y)
   glow.addColorStop(0,'#fff8b900');glow.addColorStop(.7,'#fffddd');glow.addColorStop(1,'#fff')
-  line(u,v,x,y,glow,2.8)
+  line(u,v,x,y,glow,2.8);bloom(x,y,10)
  }
  }
  for(const p of state.p)if(!p.dead&&Math.abs(p.x-camX)<W/z/2+80&&Math.abs(p.y-camY)<H/z/2+80)pilot(p.id===me?self:p,t,p.id===me?0:dt)
@@ -787,19 +763,19 @@ function draw(t){
  }
  c.restore()
  if(self){
- if(flash>.01){c.fillStyle='rgba(255,45,20,'+flash+')';c.fillRect(0,0,W,H);flash*=.88}
+ if(flash>.01){const hit=c.createRadialGradient(W/2,H/2,H*.21,W/2,H/2,W*.57);hit.addColorStop(0,'rgba(255,50,20,0)');hit.addColorStop(1,'rgba(255,50,20,'+flash+')');c.fillStyle=hit;c.fillRect(0,0,W,H);flash*=.88}
  for(const p of state.p)if(!p.dead&&p!==self){
  const x=(p.x-camX)*z,y=(p.y-camY)*z,k=Math.max(Math.abs(x)/(W/2-18),Math.abs(y)/(H/2-52))
  if(k>1){c.save();c.translate(W/2+x/k,H/2+y/k);c.rotate(Math.atan2(y,x));poly([[9,0],[-6,-6],[-6,6]],'#ff6952',2);c.restore()}
  }
  hud(self,W,H,t)
- if(t<until||self.dead){rect(W/2-112,78,224,30,ink,8);label(self.dead?'Respawn in '+Math.ceil(self.dead/60):feed,W/2,99,14)}
+ if(t<until||self.dead){rect(W/2-112,85,224,30,ink,8);label(self.dead?'Respawn in '+Math.ceil(self.dead/60):feed,W/2,106,14)}
  }
- if(playing&&(mobile||sticks.size))for(const left of [true,false]){
- const s=[...sticks.values()].find(a=>a.left===left)||{x:left?82:W-82,y:H-78,dx:0,dy:0}
- dot(s.x,s.y,54,'#302f2466');c.strokeStyle='#fffbe5bb';c.lineWidth=3;c.stroke();dot(s.x+s.dx*42,s.y+s.dy*42,22,'#fffbee77');label(left?'FLY':'FIRE',s.x,s.y+5,12)
- }
+ if(playing&&!editing()&&(mobile||sticks.size))drawSticks()
  requestAnimationFrame(draw)
 }
 selectCrew(0);fighterFrames.forEach((f,i)=>{if(f)loadFighter(i,f).catch(console.error)});requestAnimationFrame(draw)
-</script></html>
+</script><script src="/match.js"></script></html>
+
+
+

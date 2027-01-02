@@ -1,0 +1,24 @@
+#stage>canvas{position:absolute;inset:0;outline:0}
+#world{pointer-events:none}
+#stage aside{background:linear-gradient(90deg,#12162160,#20162025)}
+#stage section{background:#14232df0;border:1px solid #e6dbbb6b;box-shadow:0 14px 54px #19132266;border-radius:18px;padding:24px 34px}
+#tag,#choice,#lobby p,#result{color:#f5ebd4!important}
+#tag{color:#ffbe70!important;letter-spacing:4px}
+#stage h1{color:#fff5db;font-family:system-ui;font-weight:1000;font-style:italic;letter-spacing:-.065em;text-shadow:0 4px #954634}
+#titleText:after{content:'HQ';font:bold .27em monospace;letter-spacing:.03em;color:#14232d;background:#ffbd65;border-radius:4px;padding:.12em .25em;vertical-align:top;display:inline-block;margin:.35em 0 0 .48em;text-shadow:none}
+#stage #roster button{color:#fff7e5;background:linear-gradient(140deg,#435265,#233746 80%);border:1px solid #657580;box-shadow:none;border-radius:9px}
+#stage #roster button[aria-pressed=true]{border-color:#ffe1a1;background:linear-gradient(135deg,#ffe2a1,#f4984c);color:#29232a;box-shadow:0 3px #8b462b}
+#stage #roster i{color:#ffffffad}
+#stage #figure{filter:drop-shadow(2px 4px 2px #0a11194d);background:radial-gradient(ellipse,#87b2bd4a,transparent 70%)}
+#stage button,#stage a,#stage select{font:bold 15px system-ui;color:#fff7e2;background:#243b49;border:1px solid #829096;border-radius:8px;padding:11px 16px;box-shadow:none}
+#stage button.primary{background:#ffc166;border-color:#ffd6a3;color:#241d20}
+#stage #grenade{background:#152632cd;border:2px solid #fff4da;border-radius:50%;padding:0}
+#stage #finish{background:#223342}
+#stage #bar>*{background:#14232ded;padding:7px;font-size:12px}
+#rate{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);border-radius:5px;background:#14232dba;font:11px monospace;color:#fff7df;padding:3px 7px;pointer-events:none}
+#rate:empty{display:none}
+#stage.compact section{padding:5px 11px}
+#stage.compact #lobby nav{gap:6px}
+#stage.compact #lobby nav>*{font-size:12px;padding:6px 8px}
+#stage.compact #bar>*{font-size:10px;padding:5px 6px}
+@media(max-width:750px){#stage.compact #bar{top:50px}#stage.compact #lobby nav>*{font-size:11px;padding:5px}#stage.compact #tag{letter-spacing:1px}}
