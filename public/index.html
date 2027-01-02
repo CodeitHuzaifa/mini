@@ -111,12 +111,12 @@ html,body{position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:no
  <div class=handle id=move>MOVE</div><div class=handle id=fire>FIRE</div><div class=handle id=bomb></div>
 </div>
 </main>
-<script src="/light.js"></script><script>
+<script src="/arena.js"></script><script src="/motion.js"></script><script src="/light.js"></script><script>
 const cv=document.getElementById('actors');let c=cv.getContext('2d');const $=id=>document.getElementById(id)
 const stage=$('stage')
 let screenW=0,screenH=0,rotated=false,originX=0,originY=0
 const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches
-let quality=mobile?1.35:1.6,frameAvg=16,checkTime=0
+let quality=mobile?1.2:1,frameAvg=16,checkTime=0
 function fit(){
  const vv=window.visualViewport
  const width=Math.round(vv?.width||window.innerWidth),height=Math.round(vv?.height||window.innerHeight)
@@ -167,13 +167,17 @@ async function start(solo){
  const response=await fetch('/game.wasm')
  if(!response.ok)throw Error('Missing WASM')
  physics=(await WebAssembly.instantiate(await response.arrayBuffer())).instance.exports
- ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/?room='+room+'&map='+$('map').value+'&duration='+$('duration').value+'&hero='+chosen+(solo?'&solo':''))
+ simulation=createArena(physics)
+ ws=solo?offlineMatch(chosen,Number($('map').value),Number($('duration').value)):new WebSocket(location.origin.replace(/^http/,'ws')+'/?room='+room+'&map='+$('map').value+'&duration='+$('duration').value+'&hero='+chosen)
  }catch{$('host').disabled=$('solo').disabled=false;$('tag').textContent='Network error · Tap to retry';return}
  $('lobby').hidden=true;$('titleText').textContent='Connecting'
  ws.onmessage=e=>{
-  const m=JSON.parse(e.data)
-  if(m.pong!==undefined){rtt=Math.min(500,performance.now()-m.pong);return}
-  if(m.id){me=m.id;arenas=m.arenas;maps=m.maps;return}
+  const m=e.local||JSON.parse(e.data)
+  if(m.pong!==undefined){const ms=Math.min(1000,performance.now()-m.pong);rtt=rtt?rtt*.7+ms*.3:ms;return}
+  if(m.id){me=m.id;arenas=m.arenas;maps=m.maps;if(!solo)ws.send(JSON.stringify({type:'ping',at:performance.now()}));return}
+  // Ignore stale snapshots within one round. A second player resets warm-up.
+  if(!solo&&state&&m.arena===state.arena&&m.tick<state.tick&&m.p.length===state.p.length&&!state.end)return
+  if(!solo)bufferUpdate(m)
   platforms=maps[m.arena]
   for(const id of trails.keys())if(!m.g.some(g=>g.id===id))trails.delete(id)
   for(const g of m.g){
@@ -183,8 +187,8 @@ async function start(solo){
   }
   effects(m);state=m;stamp=performance.now();playing=!m.end
   if(playing&&(!$('panel').hidden||showingFinal)){cv.focus({preventScroll:true});lastInput='';fit()}
-  $('panel').hidden=true;$('bar').hidden=!playing;$('invite').hidden=solo
-  updateBoard()
+  if(!$('panel').hidden||$('bar').hidden===playing){$('panel').hidden=true;$('bar').hidden=!playing;$('invite').hidden=solo}
+  if(!playing||showingFinal||!$('board').hidden||$('scores').hidden)updateBoard()
  }
  ws.onclose=e=>{closeOverlays();predicted=null;$("grenade").hidden=true;if(jet)jet.gain.setTargetAtTime(0,ac.currentTime,.03);playing=false;$('panel').hidden=false;$('finish').hidden=false;$('again').hidden=true;$('titleText').textContent=e.reason||'Disconnected';$('result').textContent='Connection closed';const retry=document.createElement('a');retry.href=solo?'/':link;retry.textContent='Reconnect';$('result').after(retry)}
 }
@@ -214,7 +218,7 @@ cv.onpointerdown=e=>{
 cv.onpointermove=e=>{
  const pt=point(e);if(e.pointerType==='mouse')mouse=pt
  const s=sticks.get(e.pointerId)
- if(s)moveStick(s,pt)
+ if(s){moveStick(s,pt);if(ws?.local)sendInput()}
 }
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{sticks.delete(e.pointerId);if(e.pointerType==='mouse')trigger=false;sendInput()}
 const trails=new Map()
@@ -253,8 +257,8 @@ function sendInput(){
  }
 }
 let rtt=0,localX=0,localY=0
-setInterval(sendInput,20)
-setInterval(()=>{if(playing&&ws?.readyState===1)ws.send(JSON.stringify({type:'ping',at:performance.now()}))},2000)
+setInterval(sendInput,16)
+setInterval(()=>{if(playing&&!ws.local&&ws?.readyState===1)ws.send(JSON.stringify({type:'ping',at:performance.now()}))},2000)
 function guide(x,y,ax,ay){
  // Slab intersection with the same solid rectangles as the server.
  let end=257
@@ -265,7 +269,7 @@ function guide(x,y,ax,ay){
   if(near>=0&&near<=Math.min(Math.max(a,b),Math.max(u,v)))end=Math.min(end,near)
  }
  c.save();c.translate(x,y);c.rotate(Math.atan2(ay,ax))
- if(!mobile){c.shadowColor='#182b38';c.shadowBlur=2}
+
  for(let i=111;i+8<end;i+=25)line(i,0,i+9,0,'#ffffffe0',2.2)
  c.restore()
 }
@@ -302,8 +306,9 @@ function fx(f,tail,len,level,rough=false,delay=0){
 function effects(m){
  const player=id=>m.p.find(p=>p.id===id),self=player(me)
  if(!self)return
- if(jet)jet.gain.setTargetAtTime((self.jet&&!self.dead&&!m.end) ? .36 : 0,ac.currentTime,.045)
  const old=state?.p.find(p=>p.id===me)
+ if(jet&&(!old||old.jet!==self.jet||!!old.dead!==!!self.dead||!!state.end!==!!m.end))
+  jet.gain.setTargetAtTime((self.jet&&!self.dead&&!m.end) ? .36 : 0,ac.currentTime,.045)
  if(old?.dead&&!self.dead){fx(290,850,.34,.26);camX=self.x;camY=self.y}
  for(const [kind,x,y,id,victim] of m.events){
   const v=Math.max(0,1-Math.hypot(x-self.x,y-self.y)/800);if(!v&&kind!==3)continue
@@ -316,7 +321,7 @@ function effects(m){
   if(!kind){
    flames.set(id,performance.now()+60)
    fx(6600,220,.15,v*.65,true);fx(190,44,.16,v*.6)
-   if(id===me)shake=2
+   if(id===me)shake=.65
    continue
   }
   if(kind===1)fx(3300,580,.09,.24*v,true)
@@ -565,7 +570,7 @@ grenade.onpointerup=e=>{
 grenade.onpointercancel=()=>drag=null
 grenade.onclick=e=>{if(e.detail===0)throwGrenade()}
 addEventListener('keydown',e=>{if(!editing()&&e.code==='KeyG'&&!e.repeat)throwGrenade()})
-function bombs(t,self){
+function bombs(t,self,scene){
  const button=$('grenade')
  if(button.hidden===playing)button.hidden=!playing
  const disabled=!!(self.dead||self.grenade);if(button.disabled!==disabled)button.disabled=disabled
@@ -579,8 +584,8 @@ function bombs(t,self){
    if(i%2===0)dot(x,y,2.8,'#fff9d6')
   }
  }
- for(const g of state.g){
-  const elapsed=Math.min(.05,Math.max(0,(t-stamp)/1000))
+ for(const g of scene.g){
+  const elapsed=scene.ahead||0
   const gx=g.x+g.vx*elapsed,gy=g.y+physics.fall(g.vy,elapsed*.5)*elapsed
   const trail=trails.get(g.id)||[]
   let lastX=gx,lastY=gy
@@ -640,32 +645,6 @@ function hud(self,W,H,t){
  rect(-66,41,132*state.time/(state.duration*60),3,'#ffb957');c.restore()
 }
 
-// Integrate the local pilot between authoritative updates. Discard large
-// corrections immediately on spawn and never use predicted positions for hits.
-let predicted=null
-function localPilot(p,t,dt){
- if(!p||p.dead||!playing){predicted=null;return p}
- const x=p.x+p.vx*dt,y=p.y+p.vy*dt
- if(!predicted||Math.hypot(predicted.x-x,predicted.y-y)>65||t-predicted.t>180){
-  predicted={x,y,vx:p.vx,vy:p.vy,t}
- }
- const q=predicted,step=Math.max(0,Math.min((t-q.t)/1000,.042))
- q.t=t
- const jet=localY<-.14||(!p.grounded&&Math.abs(localX)>.45&&localY<.36)
- const scale=Math.max(1,Math.hypot(localX,localY))
- const pull=1-Math.exp(-step*20)
- q.vx=physics.flight(q.vx,localX/scale,0,+jet,step)
- q.vy=physics.flight(q.vy,localY/scale,1,+jet,step)
- const ahead=Math.min(.065,rtt/2000)
- q.x+=(x-q.x)*pull+q.vx*step+(q.vx* Math.min(.04,ahead)-p.vx*step)*pull
- q.y+=(y-q.y)*pull+q.vy*step+(q.vy* Math.min(.04,ahead)-p.vy*step)*pull
- const dx=q.x-x,dy=q.y-y
- q.x=x+Math.max(-16,Math.min(16,dx));q.y=y+Math.max(-16,Math.min(16,dy))
- if(q.x<14||q.x>1826||q.y<22||q.y>966||platforms.some(([l,b,w,h])=>q.x+13>l&&q.x-13<l+w&&q.y+23>b&&q.y-21<b+h)){
-  q.x=p.x;q.y=p.y;q.vx=p.vx;q.vy=p.vy
- }
- return {...p,x:q.x,y:q.y,jet}
-}
 function pilot(p,t,dt){
  const mine=p.id===me,color=crew[p.hero][1]
  const x=physics.advance(p.x,p.vx,dt),y=physics.advance(p.y,p.vy,dt)
@@ -716,26 +695,28 @@ function pilot(p,t,dt){
 }
 let menuTime=-200
 function draw(t){
- if(!state&&t-menuTime<90){requestAnimationFrame(draw);return}
+ if((!state&&!ws?.local||state?.end&&!ws?.local)&&t-menuTime<90){requestAnimationFrame(draw);return}
  menuTime=t
  const W=screenW,H=screenH,z=view()
  if(document.hidden){requestAnimationFrame(draw);return}
- if(playing&&lastFrame&&t-lastFrame<150){
+ if(ws?.local)ws.advance(t)
+ if(playing&&lastFrame&&t-lastFrame<250){
   frameAvg=.94*frameAvg+.06*Math.min(60,t-lastFrame)
   if(t-checkTime>2200){
-   if(frameAvg>21&&quality>1)quality=Math.max(1,quality-.2)
+   if(frameAvg>20&&quality>.8)quality=Math.max(.8,quality-.2)
    checkTime=t
   }
  }
- const dpr=Math.min(devicePixelRatio,mode==='Ultra'?2:quality,Math.sqrt((mode==='Ultra'?3400000:1900000)/(W*H)))
+ const dpr=Math.min(devicePixelRatio,mode==='Ultra'?2:quality,Math.sqrt((mode==='Ultra'?3400000:1100000)/(W*H)))
  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  c.setTransform(dpr,0,0,dpr,0,0)
- const dt=Math.min(.06,Math.max(0,(t-stamp)/1000)),self=localPilot(state?.p.find(q=>q.id===me),t,dt)
+ const scene=sampleScene(t),dt=scene?.ahead||0,self=localPilot(state?.p.find(q=>q.id===me),t)
  if(self){
   const ease=1-Math.exp(-Math.min(80,t-lastFrame)*.012)
   lastFrame=t
-  camX+=(self.x+self.vx*.09+self.ax*W/z*.095-camX)*ease
-  camY+=(self.y+self.vy*.09+self.ay*H/z*.085-camY)*ease
+  const [lookX,lookY]=aim(self,0)
+  camX+=(self.x+self.vx*.09+lookX*W/z*.075-camX)*ease
+  camY+=(self.y+self.vy*.09+lookY*H/z*.07-camY)*ease
   camX=Math.max(W/z/2,Math.min(1840-W/z/2,camX));camY=Math.max(H/z/2,Math.min(1050-H/z/2,camY))
  }
  const dx=(Math.random()-.5)*shake,dy=(Math.random()-.5)*shake
@@ -743,8 +724,8 @@ function draw(t){
  c.save();c.translate(W/2+dx,H/2+dy);shake*=.8;c.scale(z,z);c.translate(-camX,-camY)
  if(!shaderOn)canyonView()
  if(self){
- bombs(t,self)
- for(const b of state.b){
+ bombs(t,self,scene)
+ for(const b of scene.b){
  const x=physics.advance(b.x,b.vx,dt),y=physics.advance(b.y,b.vy,dt)
  const tail=Math.min(.044,Math.max(0,(b.travel-42)/1280+dt))
  if(tail>0){
@@ -754,7 +735,7 @@ function draw(t){
   line(u,v,x,y,glow,2.8);bloom(x,y,10)
  }
  }
- for(const p of state.p)if(!p.dead&&Math.abs(p.x-camX)<W/z/2+80&&Math.abs(p.y-camY)<H/z/2+80)pilot(p.id===me?self:p,t,p.id===me?0:dt)
+ for(const p of scene.p)if(!p.dead&&Math.abs(p.x-camX)<W/z/2+80&&Math.abs(p.y-camY)<H/z/2+80)pilot(p.id===me?self:p,t,p.id===me?0:dt)
  for(let i=bits.length-1;i>=0;i--){
   const b=bits[i],age=Math.max(0,t-b.t)/b.life
   if(age>=1){bits.splice(i,1);continue}
@@ -764,7 +745,7 @@ function draw(t){
  c.restore()
  if(self){
  if(flash>.01){const hit=c.createRadialGradient(W/2,H/2,H*.21,W/2,H/2,W*.57);hit.addColorStop(0,'rgba(255,50,20,0)');hit.addColorStop(1,'rgba(255,50,20,'+flash+')');c.fillStyle=hit;c.fillRect(0,0,W,H);flash*=.88}
- for(const p of state.p)if(!p.dead&&p!==self){
+ for(const p of state.p)if(!p.dead&&p.id!==me){
  const x=(p.x-camX)*z,y=(p.y-camY)*z,k=Math.max(Math.abs(x)/(W/2-18),Math.abs(y)/(H/2-52))
  if(k>1){c.save();c.translate(W/2+x/k,H/2+y/k);c.rotate(Math.atan2(y,x));poly([[9,0],[-6,-6],[-6,6]],'#ff6952',2);c.restore()}
  }

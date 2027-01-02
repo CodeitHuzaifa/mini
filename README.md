@@ -36,3 +36,9 @@ Tap Scores during play or hold Tab on a keyboard. The final standings include KO
 Run node checks/match.cjs with the same browser dependencies as mobile-test.cjs for saved control positions, Chrome and WebKit room play, accelerated timer checks, ties and rematches.
 
 
+
+## Performance
+
+Solo matches run in the browser after the game loads, using the shared arena simulation and Blood WebAssembly. Online rooms still resolve movement, collisions and scores on the server. The browser predicts its own movement and interpolates remote snapshots. The bottom counter shows local rendering FPS alongside either Solo or network round-trip time.
+
+On Windows with Brave and playwright-core installed, run node checks/brave.cjs followed by the game URL and optionally the arguments online jitter to simulate delayed delivery. Frame and update arrays report sample count, median, 95th percentile, 99th percentile and maximum interval in milliseconds.

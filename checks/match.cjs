@@ -95,17 +95,17 @@ async function test(){
  await page.selectOption('#duration','300')
  await page.tap('#solo')
  await page.waitForFunction(()=>playing&&state.duration===300)
- const solo=[...rooms.values()].find(r=>r.duration===300)
- for(const [i,q] of solo.p.entries()){q.score=[21,29,18,12][i];q.deaths=[13,11,15,16][i]}
- step(solo)
- assert(!solo.end)
- solo.time=1;step(solo)
+ assert.equal(await page.evaluate(()=>ws.local),true)
+ await page.evaluate(()=>{
+  const solo=ws.room
+  for(const [i,q] of solo.p.entries()){q.score=[21,29,18,12][i];q.deaths=[13,11,15,16][i]}
+  solo.time=1
+ })
  await page.waitForSelector('#again')
  await shot('results')
  await page.tap('#again')
  await page.waitForFunction(()=>playing&&state.time>17600)
- for(const q of solo.p)q.score=12
- solo.time=1;step(solo)
+ await page.evaluate(()=>{for(const q of ws.room.p)q.score=12;ws.room.time=1})
  await page.waitForFunction(()=>$('winner').textContent==='Draw')
  assert.equal(await page.locator('[data-rank="1"]').count(),4)
  console.log('PASS 5 minute solo match, final scores, draws and shared ranks')
